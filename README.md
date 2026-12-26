@@ -1,6 +1,6 @@
 # Maps Route for Amazfit Active 2 Round
 
-Lightweight turn-by-turn navigation & real-time street mini-map for **Amazfit Active 2 Round (466×466 px)**, designed for **solo motorcycle riding** using **Google Maps + TWS** in your helmet.
+Pure full-screen, Android Auto–style dark mini-map for **Amazfit Active 2 Round (466×466 px)**, designed for **solo motorcycle riding** with **Google Maps + TWS** in your helmet.
 
 > Forked and trimmed from [`just-era/amazfit-balance2-nav`](https://github.com/just-era/amazfit-balance2-nav) (**MIT License**). All credit for the original Zepp OS + Android companion architecture goes to `just-era`.
 
@@ -8,12 +8,15 @@ Lightweight turn-by-turn navigation & real-time street mini-map for **Amazfit Ac
 
 ## Features
 
-- **Google Maps Sync (Primary Mode)** — keep using **Google Maps + TWS** as usual. `GmapsNotificationListener` automatically reads turn direction, distance, and street/alley name from Google Maps notifications (Indonesian & English) and overlays them with a **live dark-mode OSM street & alley mini-map** rendered from your phone's GPS + bearing. Built-in TTS is automatically muted in this mode to prevent double voice prompts.
-- **Smart Auto-Wake (Default, Battery-Saving)** — the watch screen dims/sleeps on straight roads and **automatically wakes up + vibrates** when approaching a turn (configurable trigger distances and wake duration from Android).
-- **Directional Vibration Patterns** — **2×** left, **3×** right, **4×** U-turn / arrival so you can read turns even faster while riding.
-- **Always-On Dark Mode (Optional)** — toggle on from `⚙️ Pengaturan` if you prefer an AMOLED dark-mode screen that stays awake throughout the ride.
-- **Tap-to-Wake** — tap anywhere on the watch map area to wake the screen and refresh your position immediately.
-- **Optional OSM/Valhalla Fallback Routing** — built-in destination search, motorcycle no-toll routing, and offline tile caching remain available when you aren't using Google Maps.
+- **100% Pure Full-Screen Watch Map (Android Auto Dark Style)** — no header, no footer, no status text, no speed, no ETA. Just an AMOLED dark map (`#0A0F18` base, muted thin roads, bold `#009EFF` route line with `#003A70` casing), a blue oval puck with white directional arrow positioned at the lower third (`cy = 67%`), and a small centered `HH:mm` clock near the bottom curve.
+- **Responsive Floating Zoom Controls** — `+` / `-` buttons on the watch (default **`17x`**) with a brief `17x` zoom toast (`1.5 s`) and fast stale-transfer recovery.
+- **Google Maps Sync + Pure TWS Audio** — keep using **Google Maps + TWS** for voice guidance. `GmapsNotificationListener` reads turn direction, distance, and street name from Google Maps notifications (Indonesian & English). Built-in TTS is automatically muted while Google Maps Sync is active to avoid double voice prompts.
+- **1-Tap Share from Google Maps → Z-Navigation** — share a destination location card from Google Maps straight to Z-Navigation (`ACTION_SEND` / `ACTION_VIEW`) to preview and load a precise OSM/Valhalla motorcycle (no-toll) curved route on your watch while keeping Google Maps audio on your TWS.
+- **Adaptive Render Cadence** — updates faster near turns (**`1.5 s / 10 m`** when `<= 200 m` from a maneuver) and relaxes on straight roads/idle (**`3 s / 20 m`**) to save battery and BLE bandwidth.
+- **Fast Auto-Reroute (`40 m`)** — automatically recalculates the OSM route if you deviate more than `40 m` (including when riding with a shared route alongside Google Maps Sync).
+- **Smart Auto-Wake (Default) & Optional Always-On Dark** — dims/sleeps on straight roads and automatically wakes + vibrates near turns (**2×** left, **3×** right, **4×** U-turn / arrival). Toggle **Always-On Dark Mode** from `⚙️ Pengaturan` if you prefer the screen to stay awake. Tap anywhere on the watch map to wake and refresh immediately.
+- **50 MB Auto-LRU Offline Tile Cache** — automatically evicts the oldest tiles (checked every `30` writes) so 200+ km rides never bloat phone storage.
+- **Minimalist Companion UI** — clean Settings dialog with `ⓘ` info tips and a recenter GPS button that jumps straight to your current fix without resetting active location listeners.
 - **Trimmed for Active 2 Round** — removed Huawei Watch SDK/apps, legacy universal watch notifications (GTR 1 / GTS 2e), and 27 unused Amazfit watch targets/assets.
 
 ---
@@ -23,31 +26,49 @@ Lightweight turn-by-turn navigation & real-time street mini-map for **Amazfit Ac
 ```mermaid
 flowchart LR
     GM["Google Maps + TWS"] -.->|Turn Notification| NLS["GmapsNotificationListener"]
+    GM -.->|1-Tap Share Location| Parser["GoogleMapsLinkParser"]
     GPS["Phone GPS + Bearing"] --> App["Android Companion"]
     NLS --> App
-    OSM["OSM Tile Cache (Dark 360x360)"] --> App
-    App --> Server["Local HTTP 127.0.0.1:8765<br/>/nav & /map.png"]
+    Parser --> Router["OSM / Valhalla Router (40m Reroute)"]
+    Router --> App
+    OSM["OSM Tile Cache (50 MB LRU)"] --> App
+    App --> Render["Dark Map Renderer (360×360)"]
+    Render --> Server["Local HTTP 127.0.0.1:8765<br/>/nav & /map.png"]
     Server <--> Side["Zepp OS Side Service (@zeppos/zml 0.0.43)"]
-    Side <-->|BLE + File Transfer| Watch["Amazfit Active 2 Round"]
+    Side <-->|BLE + File Transfer| Watch["Amazfit Active 2 Round<br/>Pure Map + HH:mm + +/-"]
 ```
 
 ---
 
-## Build & Install
+## Download & Install
+
+### Direct Links (GitHub Actions Builds)
+- **Android APK:** [`z-navigation-active2.apk`](https://github.com/ZudaPradana/Maps-Route-for-Amazfit-Active-2-Round/raw/builds/dist/z-navigation-active2.apk) (from `builds` branch)
+- **Watch App QR (Active 2 Round):** [`qr-active-2-round.png`](https://github.com/ZudaPradana/Maps-Route-for-Amazfit-Active-2-Round/raw/watch-builds/dist/qr-active-2-round.png) (from `watch-builds` branch)
+
+> Updating the watch code overwrites the **same** QR URL above — just refresh and re-scan in Zepp App.
 
 ### 1. Android Companion (`android-companion/`)
-- **Via GitHub Actions (easiest):** open the **Actions** tab → run **`Build Android APK`** → download and install **`z-navigation-active2.apk`**.
-- **Via Android Studio:** open `android-companion/` → **Build APK**.
+- Install **`z-navigation-active2.apk`** from the link above, or build via **Actions → `Build Android APK`** / Android Studio (`android-companion/`).
+- After installing:
+  1. Grant **Location** and **Notifications** permissions.
+  2. Open **`⚙️ Pengaturan`** → enable **Notification Access** for **Z-Navigation**.
+  3. Set **Allow background activity** (unrestricted/background run) for **both** **Z-Navigation** and **Zepp App** so Android keeps updating while the screen is locked. *(You do not need to disable phone-wide Power Saving Mode; per-app background permission is enough on most OEM skins such as ColorOS/Oppo.)*
 
-After installing:
-1. Grant **Location** and **Notifications** permissions.
-2. Open **⚙️ Pengaturan → Buka Izin Akses Notifikasi Android** and enable **Z-Navigation**.
-3. Disable **Battery Optimization** for both **Z-Navigation** and **Zepp App** so background updates stay alive when your screen is locked.
+> **Android 13–17 Sideload Tip ("Restricted setting"):**  
+> If the Notification Access toggle is greyed out for the sideloaded APK (common on ColorOS / Oppo Find X8), you can enable it once via ADB over USB debugging:
+> ```bash
+> # 1. Read existing listeners first (preserve everything already listed!)
+> adb shell settings get secure enabled_notification_listeners
+>
+> # 2. Append Z-Navigation to the colon-separated list
+> adb shell settings put secure enabled_notification_listeners "<existing_list>:id.amazfit.navcompanion/id.amazfit.navcompanion.GmapsNotificationListener"
+> ```
 
 ### 2. Zepp OS Watch App (`watch-zepp/`)
 > **Note:** Keep `"@zeppos/zml": "0.0.43"` pinned in `watch-zepp/package.json` to avoid an upstream `qjsc` compiler bug in newer versions.
 
-- **Via GitHub Actions:** open the **Actions** tab → run **`Build Zepp OS Watch Packages & QR`** → scan **`qr-active-2-round.png`** in Zepp App (**Profile → Device → Developer Mode → Scan**).
+- **Via Zepp App (easiest):** open **Zepp App → Profile → Settings → Developer Mode (ON)**, then **Device → Amazfit Active 2 → Developer Mode → Scan** the [`qr-active-2-round.png`](https://github.com/ZudaPradana/Maps-Route-for-Amazfit-Active-2-Round/raw/watch-builds/dist/qr-active-2-round.png) code.
 - **Via Zeus CLI (local):**
   ```bash
   npm install -g @zeppos/zeus-cli
@@ -60,19 +81,36 @@ After installing:
 
 ## How to Use While Riding
 
-1. Connect your **TWS** and make sure **Zepp App** is paired with your **Amazfit Active 2 Round**.
-2. Open **Z-Navigation** on your watch.
-3. Start navigation in **Google Maps** on your phone as usual.
-4. Watch footer shows **`GM • AW`** (Google Maps + Auto-Wake) or **`GM • AOD`** (Always-On Dark). Switch to built-in OSM routing anytime if needed (**`OSM`**).
+### Recommended: Google Maps + TWS + 1-Tap Share (Full Curved Route)
+1. Connect your **TWS** and confirm **Zepp App** is paired with your **Amazfit Active 2 Round**.
+2. In **Google Maps**, search your destination and open the **location card** (before pressing Start).
+3. Tap **Share → Z-Navigation**. Wait for the route preview on the companion app, then tap **`Mulai`** to lock the OSM/Valhalla motorcycle route.
+4. Open **Z-Navigation** on your watch.
+5. Go back to **Google Maps** and tap **Start** so turn-by-turn voice plays through your **TWS**.
+6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`17x` default).
 
-### Configurable Defaults
+### Quick Mode: Google Maps Notification Only
+If you skip the Share step and only start navigation in **Google Maps**, Z-Navigation still syncs your turn direction, street context, and live dark OSM road map around your GPS heading (with a bold directional maneuver path instead of the full trip polyline).
+
+### Honest Limitations
+- Third-party apps cannot read Google Maps' proprietary live route polyline or live traffic-based alternative route switches from notifications.
+- When using a shared route, OSM/Valhalla computes the best motorcycle path to the exact shared `lat,lon`; if you take a different route that Google Maps picks, Z-Navigation automatically **reroutes within `40 m`**.
+- On Zepp OS 3.0+, deep sleep may throttle JS polling timers; enable **Backup Auto-Wake Notification** in Settings if your watch misses wake triggers.
+
+---
+
+## Configurable Defaults
+
 | Setting | Default | Options |
 |---|---|---|
-| Google Maps Sync | On | On / Off |
+| Google Maps Sync | On | On / Off *(mutes built-in TTS when On)* |
 | Watch Display Mode | Smart Auto-Wake | Auto-Wake / Always-On Dark |
 | Primary Wake Distance | `200 m` | 100 / 150 / 200 / 300 / 400 m |
 | Final Wake Distance | `50 m` | 30 / 50 / 80 / 100 m |
 | Wake Duration | `12 s` | 8 / 12 / 15 / 20 / 30 s |
+| Default Watch Zoom | `17x` | Adjustable via `+` / `-` on watch |
+| Auto-Reroute Threshold | `40 m` | Fixed *(10 s cooldown)* |
+| Offline Tile Cache Cap | `50 MB` | Auto-LRU *(pruned every 30 writes)* |
 | Backup Auto-Wake Notification | Off | On / Off |
 
 ---
