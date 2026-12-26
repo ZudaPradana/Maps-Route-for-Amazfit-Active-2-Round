@@ -24,7 +24,7 @@ object NavLocalServer {
     @Volatile var onZoomRequested: ((Int) -> Unit)? = null
 
     private val currentJson = AtomicReference(
-        """{"active":false,"source":"idle","maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":16,"heading":0,"mapSeq":0,"wakeNow":false,"wakeKey":"","wakeDurationMs":12000,"wakePrimaryM":200,"wakeFinalM":50,"alwaysOnDark":false,"routePoints":[]}"""
+        """{"active":false,"source":"idle","maneuver":"straight","distanceToTurn":0,"totalDistance":0,"etaSeconds":0,"speedKmh":0,"speedLimit":0,"overspeed":false,"streetName":"","nextStreet":"","vehicle":"Motor","arrivalTime":"","zoom":18,"heading":0,"mapSeq":0,"wakeNow":false,"wakeKey":"","wakeDurationMs":12000,"wakePrimaryM":200,"wakeFinalM":50,"alwaysOnDark":false,"routePoints":[]}"""
     )
 
     fun updatePayload(json: String) {
@@ -102,7 +102,7 @@ object NavLocalServer {
                                         if (path.contains("zoom=")) {
                                             val zStr = path.substringAfter("zoom=").substringBefore("&")
                                             zStr.toIntOrNull()?.let { z ->
-                                                if (z in 14..18) onZoomRequested?.invoke(z)
+                                                if (z in 14..20) onZoomRequested?.invoke(z)
                                             }
                                         }
                                         val body = currentJson.get().toByteArray(Charsets.UTF_8)

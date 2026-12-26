@@ -9,7 +9,7 @@ Pure full-screen, Android Auto–style dark mini-map for **Amazfit Active 2 Roun
 ## Features
 
 - **100% Pure Full-Screen Watch Map (Android Auto Dark Style)** — no header, no footer, no status text, no speed, no ETA. Just an AMOLED dark map (`#0A0F18` base, muted thin roads, bold `#009EFF` route line with `#003A70` casing), a blue oval puck with white directional arrow positioned at the lower third (`cy = 67%`), and a small centered `HH:mm` clock near the bottom curve.
-- **Responsive Floating Zoom Controls** — `+` / `-` buttons on the watch (default **`17x`**) with a brief `17x` zoom toast (`1.5 s`) and fast stale-transfer recovery.
+- **Responsive Floating Zoom Controls** — `+` / `-` buttons on the watch (`14x–20x`, default **`18x`**) with smart overzooming so close-up street/alley levels (`19x–20x`) stay crisp and never turn blank, haptic tap confirmation, a pill zoom toast (`1.5 s`), and instant re-render queuing.
 - **Google Maps Sync + Pure TWS Audio** — keep using **Google Maps + TWS** for voice guidance. `GmapsNotificationListener` reads turn direction, distance, and street name from Google Maps notifications (Indonesian & English). Built-in TTS is automatically muted while Google Maps Sync is active to avoid double voice prompts.
 - **1-Tap Share from Google Maps → Z-Navigation** — share a destination location card from Google Maps straight to Z-Navigation (`ACTION_SEND` / `ACTION_VIEW`) to preview and load a precise OSM/Valhalla motorcycle (no-toll) curved route on your watch while keeping Google Maps audio on your TWS.
 - **Adaptive Render Cadence** — updates faster near turns (**`1.5 s / 10 m`** when `<= 200 m` from a maneuver) and relaxes on straight roads/idle (**`3 s / 20 m`**) to save battery and BLE bandwidth.
@@ -87,7 +87,7 @@ flowchart LR
 3. Tap **Share → Z-Navigation**. Wait for the route preview on the companion app, then tap **`Mulai`** to lock the OSM/Valhalla motorcycle route.
 4. Open **Z-Navigation** on your watch.
 5. Go back to **Google Maps** and tap **Start** so turn-by-turn voice plays through your **TWS**.
-6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`17x` default).
+6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`14x–20x`, `18x` default).
 
 ### Quick Mode: Google Maps Notification Only
 If you skip the Share step and only start navigation in **Google Maps**, Z-Navigation still syncs your turn direction, street context, and live dark OSM road map around your GPS heading (with a bold directional maneuver path instead of the full trip polyline).
@@ -108,7 +108,7 @@ If you skip the Share step and only start navigation in **Google Maps**, Z-Navig
 | Primary Wake Distance | `200 m` | 100 / 150 / 200 / 300 / 400 m |
 | Final Wake Distance | `50 m` | 30 / 50 / 80 / 100 m |
 | Wake Duration | `12 s` | 8 / 12 / 15 / 20 / 30 s |
-| Default Watch Zoom | `17x` | Adjustable via `+` / `-` on watch |
+| Default Watch Zoom | `18x` | `14x–20x` via `+` / `-` *(smart overzoom at 19x–20x)* |
 | Auto-Reroute Threshold | `40 m` | Fixed *(10 s cooldown)* |
 | Offline Tile Cache Cap | `50 MB` | Auto-LRU *(pruned every 30 writes)* |
 | Backup Auto-Wake Notification | Off | On / Off |

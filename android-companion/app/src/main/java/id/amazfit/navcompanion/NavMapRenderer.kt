@@ -9,6 +9,8 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.util.LruCache
 import org.osmdroid.util.GeoPoint
 import java.io.ByteArrayOutputStream
@@ -335,17 +337,60 @@ object NavMapRenderer {
         }
     }
 
+    private const val MAX_NATIVE_TILE_ZOOM = 19
+    private const val MAX_ZOOM = 20
+
+    /**
+     * Draws a tile at targetZ directly if available, or cleanly overzooms the matching
+     * quadrant from a parent tile (z=19/18/17) so zoom 19x-20x never turns blank.
+     */
+    private fun drawTileOrOverzoom(
+        canvas: Canvas,
+        targetZ: Int,
+        tx: Int,
+        ty: Int,
+        drawX: Float,
+        drawY: Float,
+        tilePaint: Paint
+    ) {
+        val maxTile = 1 shl targetZ
+        if (ty < 0 || ty >= maxTile) return
+        val wrappedX = ((tx % maxTile) + maxTile) % maxTile
+
+        val startZ = min(targetZ, MAX_NATIVE_TILE_ZOOM)
+        val minFallbackZ = max(14, startZ - 2)
+        for (candidateZ in startZ downTo minFallbackZ) {
+            val diff = targetZ - candidateZ
+            val scale = 1 shl diff
+            val srcTileX = wrappedX shr diff
+            val srcTileY = ty shr diff
+            val bmp = fetchTileBitmap(candidateZ, srcTileX, srcTileY) ?: continue
+            if (diff == 0) {
+                canvas.drawBitmap(bmp, drawX, drawY, tilePaint)
+            } else {
+                val subX = wrappedX and (scale - 1)
+                val subY = ty and (scale - 1)
+                val srcW = bmp.width / scale
+                val srcH = bmp.height / scale
+                val srcRect = Rect(subX * srcW, subY * srcH, (subX + 1) * srcW, (subY + 1) * srcH)
+                val dstRect = RectF(drawX, drawY, drawX + TILE_SIZE, drawY + TILE_SIZE)
+                canvas.drawBitmap(bmp, srcRect, dstRect, tilePaint)
+            }
+            return
+        }
+    }
+
     fun renderMapPng(
         userPos: GeoPoint,
         headingDeg: Double,
         route: List<GeoPoint>?,
-        zoom: Int = 16,
+        zoom: Int = 18,
         darkMode: Boolean = true,
         maneuver: String = "",
         distanceToTurn: Int = 0
     ): ByteArray? {
         return try {
-            val z = zoom.coerceIn(14, 18)
+            val z = zoom.coerceIn(14, MAX_ZOOM)
             val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             canvas.drawColor(if (darkMode) Color.parseColor("#0A0F18") else Color.parseColor("#E8ECEF"))
@@ -367,10 +412,9 @@ object NavMapRenderer {
                 for (dy in -1..1) {
                     val tx = centerTileX + dx
                     val ty = centerTileY + dy
-                    val tile = fetchTileBitmap(z, tx, ty) ?: continue
                     val drawX = (tx * TILE_SIZE - userWorldX).toFloat() + cx
                     val drawY = (ty * TILE_SIZE - userWorldY).toFloat() + cy
-                    canvas.drawBitmap(tile, drawX, drawY, tilePaint)
+                    drawTileOrOverzoom(canvas, z, tx, ty, drawX, drawY, tilePaint)
                 }
             }
 

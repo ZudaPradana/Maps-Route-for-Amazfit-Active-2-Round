@@ -48,7 +48,7 @@ Page(
       destroyed: false,
       vibrator: null,
       mapSeq: 0,
-      zoom: 17,
+      zoom: 18,
       hasRealMap: false,
       mapImgPath: '',
       widgets: {}
@@ -130,26 +130,36 @@ Page(
     },
 
     showZoomToast(text) {
+      const bg = this.state.widgets.zoomToastBg
       const toast = this.state.widgets.zoomToast
       if (!toast) return
-      toast.setProperty(prop.MORE, {
-        text: text,
-        visible: true
-      })
+      try {
+        if (bg) bg.setProperty(prop.VISIBLE, true)
+        toast.setProperty(prop.TEXT, text)
+        toast.setProperty(prop.VISIBLE, true)
+      } catch (e) {}
       if (this.state.zoomToastTimer) {
         clearTimeout(this.state.zoomToastTimer)
       }
       this.state.zoomToastTimer = setTimeout(() => {
         this.state.zoomToastTimer = null
-        if (!this.state.destroyed && this.state.widgets.zoomToast) {
-          this.state.widgets.zoomToast.setProperty(prop.VISIBLE, false)
+        if (!this.state.destroyed) {
+          try {
+            if (this.state.widgets.zoomToastBg) {
+              this.state.widgets.zoomToastBg.setProperty(prop.VISIBLE, false)
+            }
+            if (this.state.widgets.zoomToast) {
+              this.state.widgets.zoomToast.setProperty(prop.VISIBLE, false)
+            }
+          } catch (e) {}
         }
       }, 1500)
     },
 
     changeZoom(delta) {
-      const next = Math.max(14, Math.min(18, this.state.zoom + delta))
+      const next = Math.max(14, Math.min(20, this.state.zoom + delta))
       this.triggerWake(this.state.wakeDurationMs)
+      this.vibrateShort()
       if (next === this.state.zoom) {
         this.showZoomToast(next + 'x')
         return
@@ -228,15 +238,27 @@ Page(
         text: this.state.lastClockText
       })
 
-      // 5. TRANSIENT ZOOM LEVEL TOAST (just above clock, auto-hides after 1.5s)
-      const toastW = s(84)
-      const toastH = s(34)
-      this.state.widgets.zoomToast = createWidget(widget.TEXT, {
-        x: Math.round((SCREEN_W - toastW) / 2),
-        y: clockY - s(38),
+      // 5. TRANSIENT ZOOM LEVEL TOAST (pill above clock, auto-hides after 1.5s)
+      const toastW = s(88)
+      const toastH = s(36)
+      const toastX = Math.round((SCREEN_W - toastW) / 2)
+      const toastY = clockY - s(44)
+      this.state.widgets.zoomToastBg = createWidget(widget.FILL_RECT, {
+        x: toastX,
+        y: toastY,
         w: toastW,
         h: toastH,
-        color: 0x33aaff,
+        radius: Math.round(toastH / 2),
+        color: 0x0d1a2c,
+        alpha: 230,
+        visible: false
+      })
+      this.state.widgets.zoomToast = createWidget(widget.TEXT, {
+        x: toastX,
+        y: toastY,
+        w: toastW,
+        h: toastH,
+        color: 0x33b5ff,
         text_size: s(22),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
@@ -244,9 +266,9 @@ Page(
         visible: false
       })
 
-      // 6. FLOATING ZOOM + / - BUTTONS (right edge, inset from round bezel, always topmost)
-      const zoomSz = s(58)
-      const zoomX = SCREEN_W - s(30) - zoomSz
+      // 6. FLOATING ZOOM + / - BUTTONS (right edge, larger touch target, always topmost)
+      const zoomSz = s(64)
+      const zoomX = SCREEN_W - s(26) - zoomSz
 
       createWidget(widget.BUTTON, {
         x: zoomX,
@@ -257,7 +279,7 @@ Page(
         normal_color: 0x0d1522,
         press_color: 0x0088ff,
         color: 0xffffff,
-        text_size: s(32),
+        text_size: s(34),
         text: '+',
         click_func: () => {
           this.changeZoom(1)
@@ -273,7 +295,7 @@ Page(
         normal_color: 0x0d1522,
         press_color: 0x0088ff,
         color: 0xffffff,
-        text_size: s(32),
+        text_size: s(34),
         text: '-',
         click_func: () => {
           this.changeZoom(-1)

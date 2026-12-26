@@ -4,6 +4,7 @@ const LOCAL_NAV_URL = 'http://127.0.0.1:8765/nav'
 const LOCAL_MAP_URL = 'http://127.0.0.1:8765/map.png'
 
 let lastSentMapSeq = -1
+let pendingMapSeq = -1
 let transferringMap = false
 let transferStartedAt = 0
 let mapSlot = 0
@@ -13,13 +14,14 @@ AppSideService(
     onInit() {
       console.log('Z-Navigation Active 2 Side Service initialized')
       lastSentMapSeq = -1
+      pendingMapSeq = -1
       transferringMap = false
     },
 
     onRequest(req, res) {
       if (req && req.method === 'GET_NAV') {
         const watchMapSeq = typeof req.mapSeq === 'number' ? req.mapSeq : -1
-        const zoom = typeof req.zoom === 'number' ? req.zoom : 16
+        const zoom = typeof req.zoom === 'number' ? req.zoom : 18
         this.handleGetNav(res, watchMapSeq, zoom)
       } else {
         res(null, { ok: false, error: 'Unknown method' })
@@ -60,8 +62,11 @@ AppSideService(
         if (transferringMap && now - transferStartedAt > 5000) {
           transferringMap = false
         }
-        if (serverSeq > 0 && serverSeq !== lastSentMapSeq && !transferringMap) {
-          this.pushMapToWatch(serverSeq)
+        if (serverSeq > 0 && serverSeq !== lastSentMapSeq) {
+          pendingMapSeq = serverSeq
+          if (!transferringMap) {
+            this.pushMapToWatch(serverSeq)
+          }
         }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err)
@@ -100,6 +105,9 @@ AppSideService(
             if (st === 'transferred') {
               lastSentMapSeq = seq
               transferringMap = false
+              if (pendingMapSeq > 0 && pendingMapSeq !== lastSentMapSeq) {
+                this.pushMapToWatch(pendingMapSeq)
+              }
             } else if (st === 'error' || st === 'canceled') {
               transferringMap = false
             }

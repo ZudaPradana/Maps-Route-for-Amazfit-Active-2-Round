@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var selectedMode: VehicleMode = VehicleMode.MOTORCYCLE
     @Volatile private var avoidTolls: Boolean = true
     @Volatile private var darkMapMode: Boolean = true
-    @Volatile private var watchZoom: Int = 17
+    @Volatile private var watchZoom: Int = 18
 
     // Preview vs Active Navigation state
     @Volatile private var previewDest: GeoPoint? = null
@@ -150,6 +150,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var lastMapDark: Boolean = true
     @Volatile private var lastMapManeuver: String = ""
     @Volatile private var isRenderingMap: Boolean = false
+    @Volatile private var pendingForcedRender: Boolean = false
 
     private val routeLines = mutableListOf<Polyline>()
     private var userMarker: Marker? = null
@@ -183,7 +184,11 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val handleWatchZoom: (Int) -> Unit = { newZoom ->
             if (newZoom != watchZoom) {
                 watchZoom = newZoom
-                pushPayload(active = isNavigating, forceMapRender = true)
+                uiHandler.post {
+                    if (!isFinishing && !isDestroyed) {
+                        pushPayload(active = isNavigating, forceMapRender = true)
+                    }
+                }
             }
         }
         NavLocalServer.onZoomRequested = handleWatchZoom
@@ -1752,7 +1757,12 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         maneuver: String = "",
         distanceToTurn: Int = 0
     ) {
-        if (isRenderingMap) return
+        if (isRenderingMap) {
+            if (force || watchZoom != lastMapZoom) {
+                pendingForcedRender = true
+            }
+            return
+        }
         val now = System.currentTimeMillis()
         // Adaptive cadence: sharp 1.5s/10m near turns (<=200m), battery-saving 3s/20m on straight roads
         val nearTurn = distanceToTurn in 1..200
@@ -1802,6 +1812,14 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 }
             } finally {
                 isRenderingMap = false
+                if (pendingForcedRender) {
+                    pendingForcedRender = false
+                    uiHandler.post {
+                        if (!isFinishing && !isDestroyed) {
+                            pushPayload(active = isNavigating, forceMapRender = true)
+                        }
+                    }
+                }
             }
         }
     }
