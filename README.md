@@ -87,13 +87,14 @@ flowchart LR
 3. Tap **Share → Z-Navigation**. Wait for the route preview on the companion app, then tap **`Mulai`** to lock the OSM/Valhalla motorcycle route.
 4. Open **Z-Navigation** on your watch.
 5. Go back to **Google Maps** and tap **Start** so turn-by-turn voice plays through your **TWS**.
-6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`16x–20x`, `18x` default).
+6. Ride! Listen to Google Maps in your helmet — the watch screen stays dark on straight/main roads (raise your wrist or tap anytime to peek), buzzes gently at **`200 / 100 / 50 m`** and on **reroute (`3×`)**, and **auto-wakes only when entering a narrow alley**. Use `+` / `-` to adjust zoom (`16x–20x`, `18x` default).
 
 ### Quick Mode: Google Maps Notification Only
 If you skip the Share step and only start navigation in **Google Maps**, Z-Navigation still syncs your turn direction, street context, and live dark OSM road map around your GPS heading (with a bold directional maneuver path instead of the full trip polyline).
 
 ### Honest Limitations
 - Third-party apps cannot read Google Maps' proprietary live route polyline or live traffic-based alternative route switches from notifications.
+- Narrow alley auto-wake uses Indonesian/English street-name & unnamed-turn heuristics because notification text does not include physical road width in meters.
 - When using a shared route, OSM/Valhalla computes the best motorcycle path to the exact shared `lat,lon`; if you take a different route that Google Maps picks, Z-Navigation automatically **reroutes within `40 m`**.
 - On Zepp OS 3.0+, deep sleep may throttle JS polling timers; enable **Backup Auto-Wake Notification** in Settings if your watch misses wake triggers.
 
@@ -109,7 +110,7 @@ If you skip the Share step and only start navigation in **Google Maps**, Z-Navig
 | Adaptive Render Cadence | `1.5 s` (`<=500 m`) / `6 s` (straight) | `10 m` near turn / `35 m` straight |
 | Wake Duration | `12 s` | 8 / 12 / 15 / 20 / 30 s |
 | Default Watch Zoom | `18x` | `16x–20x` via `+` / `-` *(smart overzoom at 19x–20x)* |
-| Auto-Reroute Threshold | `40 m` | Fixed *(10 s cooldown)* |
+| Auto-Reroute Threshold | `40 m` | Fixed *(10 s cooldown, 3× vibrate only)* |
 | Offline Tile Cache Cap | `50 MB` | Auto-LRU *(pruned every 30 writes)* |
 | Backup Auto-Wake Notification | Off | On / Off |
 
