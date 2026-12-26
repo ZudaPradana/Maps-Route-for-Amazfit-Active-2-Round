@@ -1,0 +1,85 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1099008,
+    "appName": "Z-Navigation",
+    "appType": "app",
+    "version": {
+      "code": 6,
+      "name": "1.0.0"
+    },
+    "icon": "icon.png",
+    "vender": "community",
+    "description": "Lightweight Google Maps sync + live OSM mini-map navigation with smart auto-wake for Amazfit Active 2 Round"
+  },
+  "permissions": [
+    "data:os.device.info",
+    "device:os.local_storage"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0.0",
+      "target": "3.0.0",
+      "minVersion": "3.0"
+    }
+  },
+  "targets": {
+    "active-2-round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index"
+          ]
+        },
+        "app-side": {
+          "path": "app-side/index"
+        }
+      },
+      "platforms": [
+        {
+          "name": "active-2-round",
+          "deviceSource": 8913152
+        },
+        {
+          "name": "active-2-round-1",
+          "deviceSource": 8913153
+        },
+        {
+          "name": "active-2-round-2",
+          "deviceSource": 8913155
+        },
+        {
+          "name": "active-2-round-3",
+          "deviceSource": 8913159
+        },
+        {
+          "name": "active-2-round-4",
+          "deviceSource": 10092800
+        },
+        {
+          "name": "active-2-round-5",
+          "deviceSource": 10092801
+        },
+        {
+          "name": "active-2-round-6",
+          "deviceSource": 10092803
+        },
+        {
+          "name": "active-2-round-7",
+          "deviceSource": 10092807
+        },
+        {
+          "name": "active-2-round-8",
+          "deviceSource": 10617091
+        }
+      ],
+      "designWidth": 466
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "Z-Navigation"
+    }
+  },
+  "defaultLanguage": "en-US"
+}

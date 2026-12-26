@@ -1,0 +1,57 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-companion/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-companion
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload z-navigation-active2.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: z-navigation-active2-apk
+          path: android-companion/app/build/outputs/apk/debug/z-navigation-active2.apk
+          if-no-files-found: error
+
+      - name: Push APK to builds branch
+        working-directory: .
+        run: |
+          mkdir -p dist
+          cp android-companion/app/build/outputs/apk/debug/z-navigation-active2.apk dist/z-navigation-active2.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan builds
+          git reset
+          git add -f dist/z-navigation-active2.apk
+          git commit -m "Build z-navigation-active2.apk"
+          git push origin HEAD:builds --force

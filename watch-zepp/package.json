@@ -1,0 +1,14 @@
+{
+  "name": "z-navigation-active2-round",
+  "version": "1.0.0",
+  "description": "Lightweight Google Maps sync + live OSM mini-map navigation for Amazfit Active 2 Round",
+  "scripts": {
+    "postinstall": "node scripts/sync-assets.js",
+    "dev": "node scripts/sync-assets.js && zeus dev",
+    "preview": "node scripts/sync-assets.js && zeus preview",
+    "build": "node scripts/sync-assets.js && zeus build"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  }
+}
