@@ -57,10 +57,10 @@ AppSideService(
           lastSentMapSeq = -1
         }
         const now = Date.now()
-        if (transferringMap && now - transferStartedAt > 12000) {
+        if (transferringMap && now - transferStartedAt > 5000) {
           transferringMap = false
         }
-        if (serverSeq > 0 && serverSeq > lastSentMapSeq && !transferringMap) {
+        if (serverSeq > 0 && serverSeq !== lastSentMapSeq && !transferringMap) {
           this.pushMapToWatch(serverSeq)
         }
       } catch (err) {

@@ -27,6 +27,9 @@ object NavMapRenderer {
     private const val HEIGHT = 360
     private const val TILE_SIZE = 256
     private const val USER_AGENT = "AmazfitNav/3.1 (+https://github.com/just-era/amazfit-balance2-nav)"
+    const val MAX_CACHE_MB = 50
+    private const val MAX_CACHE_BYTES = MAX_CACHE_MB * 1024L * 1024L
+    private const val PRUNE_EVERY_WRITES = 30
 
     @Volatile private var cacheDir: File? = null
     private val tileCache = object : LruCache<String, Bitmap>(72) {}
@@ -35,6 +38,7 @@ object NavMapRenderer {
     private val osmBlockedUntilMs = AtomicLong(0L)
     private val cartoHosts = arrayOf("a", "b", "c", "d")
     private val loadedTilesCount = AtomicInteger(0)
+    private val writesSincePrune = AtomicInteger(0)
     @Volatile private var lastFetchError: String = ""
 
     fun init(context: Context) {
@@ -148,6 +152,8 @@ object NavMapRenderer {
             try {
                 val cached = file.readBytes()
                 if (isValidImage(cached)) {
+                    // Refresh timestamp for LRU eviction
+                    try { file.setLastModified(System.currentTimeMillis()) } catch (_: Exception) {}
                     loadedTilesCount.incrementAndGet()
                     return cached
                 }
@@ -179,6 +185,10 @@ object NavMapRenderer {
                         try {
                             file.parentFile?.mkdirs()
                             file.writeBytes(bytes)
+                            if (writesSincePrune.incrementAndGet() >= PRUNE_EVERY_WRITES) {
+                                writesSincePrune.set(0)
+                                pruneCacheIfNeeded()
+                            }
                         } catch (_: Exception) {
                         }
                     }
@@ -305,6 +315,30 @@ object NavMapRenderer {
         synchronized(tileCache) { tileCache.evictAll() }
         cacheDir?.deleteRecursively()
         cacheDir?.mkdirs()
+    }
+
+    /**
+     * Automatically evicts the oldest-used tile files whenever disk cache exceeds MAX_CACHE_BYTES (50 MB).
+     * Prevents storage from filling up even during 200+ km rides.
+     */
+    fun pruneCacheIfNeeded() {
+        val root = cacheDir ?: return
+        try {
+            val files = root.walkTopDown().filter { it.isFile && it.name.endsWith(".png") }.toList()
+            var totalBytes = files.sumOf { it.length() }
+            if (totalBytes <= MAX_CACHE_BYTES) return
+
+            val targetBytes = (MAX_CACHE_BYTES * 0.85).toLong()
+            val sortedOldestFirst = files.sortedBy { it.lastModified() }
+            for (f in sortedOldestFirst) {
+                if (totalBytes <= targetBytes) break
+                val len = f.length()
+                if (f.delete()) {
+                    totalBytes -= len
+                }
+            }
+        } catch (_: Exception) {
+        }
     }
 
     fun renderMapPng(

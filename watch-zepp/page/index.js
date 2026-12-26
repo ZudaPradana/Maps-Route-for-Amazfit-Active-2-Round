@@ -23,105 +23,89 @@ function s(v) {
 }
 
 function formatDistance(meters) {
-  if (meters === null || meters === undefined || isNaN(meters)) return '--'
+  if (meters === null || meters === undefined || isNaN(meters) || meters <= 0) return ''
   if (meters >= 1000) {
     return (meters / 1000).toFixed(1) + ' km'
   }
   return Math.round(meters) + ' m'
 }
 
-function formatEta(seconds) {
-  if (seconds === null || seconds === undefined || isNaN(seconds) || seconds <= 0) {
-    return '--'
-  }
-  const mins = Math.max(1, Math.round(seconds / 60))
-  if (mins >= 60) {
-    const h = Math.floor(mins / 60)
-    const m = mins % 60
-    return h + 'j ' + m + 'm'
-  }
-  return mins + ' mnt'
-}
-
 function drawManeuverIcon(canvas, maneuver) {
   if (!canvas) return
-  const sz = s(54)
+  const sz = s(40)
   canvas.clear({ x: 0, y: 0, w: sz, h: sz })
 
   const GREEN = 0x00ff88
   const YELLOW = 0xffc107
-  canvas.setPaint({ color: GREEN, line_width: Math.max(4, s(6)) })
+  canvas.setPaint({ color: GREEN, line_width: Math.max(3, s(5)) })
 
-  if (maneuver === 'idle') {
-    canvas.drawCircle({ center_x: s(27), center_y: s(27), radius: s(8), color: 0x00e5ff })
-    return
-  }
   if (maneuver === 'arrive') {
-    canvas.setPaint({ color: YELLOW, line_width: Math.max(3, s(5)) })
-    canvas.drawLine({ x1: s(15), y1: s(10), x2: s(15), y2: s(46), color: YELLOW })
-    canvas.drawRect({ x1: s(17), y1: s(10), x2: s(43), y2: s(27), color: GREEN })
+    canvas.setPaint({ color: YELLOW, line_width: Math.max(3, s(4)) })
+    canvas.drawLine({ x1: s(12), y1: s(8), x2: s(12), y2: s(34), color: YELLOW })
+    canvas.drawRect({ x1: s(14), y1: s(8), x2: s(32), y2: s(20), color: GREEN })
     return
   }
   if (maneuver === 'turn-left') {
-    canvas.drawLine({ x1: s(37), y1: s(44), x2: s(37), y2: s(23), color: GREEN })
-    canvas.drawLine({ x1: s(37), y1: s(23), x2: s(11), y2: s(23), color: GREEN })
-    canvas.drawLine({ x1: s(11), y1: s(23), x2: s(21), y2: s(13), color: GREEN })
-    canvas.drawLine({ x1: s(11), y1: s(23), x2: s(21), y2: s(33), color: GREEN })
+    canvas.drawLine({ x1: s(28), y1: s(33), x2: s(28), y2: s(17), color: GREEN })
+    canvas.drawLine({ x1: s(28), y1: s(17), x2: s(8), y2: s(17), color: GREEN })
+    canvas.drawLine({ x1: s(8), y1: s(17), x2: s(16), y2: s(9), color: GREEN })
+    canvas.drawLine({ x1: s(8), y1: s(17), x2: s(16), y2: s(25), color: GREEN })
     return
   }
   if (maneuver === 'turn-right') {
-    canvas.drawLine({ x1: s(17), y1: s(44), x2: s(17), y2: s(23), color: GREEN })
-    canvas.drawLine({ x1: s(17), y1: s(23), x2: s(43), y2: s(23), color: GREEN })
-    canvas.drawLine({ x1: s(43), y1: s(23), x2: s(33), y2: s(13), color: GREEN })
-    canvas.drawLine({ x1: s(43), y1: s(23), x2: s(33), y2: s(33), color: GREEN })
+    canvas.drawLine({ x1: s(12), y1: s(33), x2: s(12), y2: s(17), color: GREEN })
+    canvas.drawLine({ x1: s(12), y1: s(17), x2: s(32), y2: s(17), color: GREEN })
+    canvas.drawLine({ x1: s(32), y1: s(17), x2: s(24), y2: s(9), color: GREEN })
+    canvas.drawLine({ x1: s(32), y1: s(17), x2: s(24), y2: s(25), color: GREEN })
     return
   }
   if (maneuver === 'slight-left') {
-    canvas.drawLine({ x1: s(35), y1: s(44), x2: s(35), y2: s(29), color: GREEN })
-    canvas.drawLine({ x1: s(35), y1: s(29), x2: s(15), y2: s(11), color: GREEN })
-    canvas.drawLine({ x1: s(15), y1: s(11), x2: s(29), y2: s(11), color: GREEN })
-    canvas.drawLine({ x1: s(15), y1: s(11), x2: s(15), y2: s(25), color: GREEN })
+    canvas.drawLine({ x1: s(26), y1: s(33), x2: s(26), y2: s(21), color: GREEN })
+    canvas.drawLine({ x1: s(26), y1: s(21), x2: s(11), y2: s(8), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(8), x2: s(22), y2: s(8), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(8), x2: s(11), y2: s(19), color: GREEN })
     return
   }
   if (maneuver === 'slight-right') {
-    canvas.drawLine({ x1: s(19), y1: s(44), x2: s(19), y2: s(29), color: GREEN })
-    canvas.drawLine({ x1: s(19), y1: s(29), x2: s(39), y2: s(11), color: GREEN })
-    canvas.drawLine({ x1: s(39), y1: s(11), x2: s(25), y2: s(11), color: GREEN })
-    canvas.drawLine({ x1: s(39), y1: s(11), x2: s(39), y2: s(25), color: GREEN })
+    canvas.drawLine({ x1: s(14), y1: s(33), x2: s(14), y2: s(21), color: GREEN })
+    canvas.drawLine({ x1: s(14), y1: s(21), x2: s(29), y2: s(8), color: GREEN })
+    canvas.drawLine({ x1: s(29), y1: s(8), x2: s(18), y2: s(8), color: GREEN })
+    canvas.drawLine({ x1: s(29), y1: s(8), x2: s(29), y2: s(19), color: GREEN })
     return
   }
   if (maneuver === 'sharp-left') {
-    canvas.drawLine({ x1: s(37), y1: s(44), x2: s(37), y2: s(15), color: GREEN })
-    canvas.drawLine({ x1: s(37), y1: s(15), x2: s(13), y2: s(37), color: GREEN })
-    canvas.drawLine({ x1: s(13), y1: s(37), x2: s(13), y2: s(24), color: GREEN })
-    canvas.drawLine({ x1: s(13), y1: s(37), x2: s(26), y2: s(37), color: GREEN })
+    canvas.drawLine({ x1: s(28), y1: s(33), x2: s(28), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(28), y1: s(11), x2: s(10), y2: s(28), color: GREEN })
+    canvas.drawLine({ x1: s(10), y1: s(28), x2: s(10), y2: s(18), color: GREEN })
+    canvas.drawLine({ x1: s(10), y1: s(28), x2: s(20), y2: s(28), color: GREEN })
     return
   }
   if (maneuver === 'sharp-right') {
-    canvas.drawLine({ x1: s(17), y1: s(44), x2: s(17), y2: s(15), color: GREEN })
-    canvas.drawLine({ x1: s(17), y1: s(15), x2: s(41), y2: s(37), color: GREEN })
-    canvas.drawLine({ x1: s(41), y1: s(37), x2: s(41), y2: s(24), color: GREEN })
-    canvas.drawLine({ x1: s(41), y1: s(37), x2: s(28), y2: s(37), color: GREEN })
+    canvas.drawLine({ x1: s(12), y1: s(33), x2: s(12), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(12), y1: s(11), x2: s(30), y2: s(28), color: GREEN })
+    canvas.drawLine({ x1: s(30), y1: s(28), x2: s(30), y2: s(18), color: GREEN })
+    canvas.drawLine({ x1: s(30), y1: s(28), x2: s(20), y2: s(28), color: GREEN })
     return
   }
   if (maneuver === 'uturn') {
-    canvas.drawLine({ x1: s(39), y1: s(44), x2: s(39), y2: s(15), color: GREEN })
-    canvas.drawLine({ x1: s(39), y1: s(15), x2: s(15), y2: s(15), color: GREEN })
-    canvas.drawLine({ x1: s(15), y1: s(15), x2: s(15), y2: s(40), color: GREEN })
-    canvas.drawLine({ x1: s(15), y1: s(40), x2: s(8), y2: s(31), color: GREEN })
-    canvas.drawLine({ x1: s(15), y1: s(40), x2: s(23), y2: s(31), color: GREEN })
+    canvas.drawLine({ x1: s(29), y1: s(33), x2: s(29), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(29), y1: s(11), x2: s(11), y2: s(11), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(11), x2: s(11), y2: s(30), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(30), x2: s(5), y2: s(23), color: GREEN })
+    canvas.drawLine({ x1: s(11), y1: s(30), x2: s(17), y2: s(23), color: GREEN })
     return
   }
   if (maneuver === 'roundabout') {
-    canvas.strokeCircle({ center_x: s(27), center_y: s(27), radius: s(12), color: GREEN })
-    canvas.drawLine({ x1: s(27), y1: s(39), x2: s(27), y2: s(48), color: GREEN })
-    canvas.drawLine({ x1: s(27), y1: s(15), x2: s(27), y2: s(6), color: GREEN })
+    canvas.strokeCircle({ center_x: s(20), center_y: s(20), radius: s(9), color: GREEN })
+    canvas.drawLine({ x1: s(20), y1: s(29), x2: s(20), y2: s(36), color: GREEN })
+    canvas.drawLine({ x1: s(20), y1: s(11), x2: s(20), y2: s(4), color: GREEN })
     return
   }
 
-  canvas.drawLine({ x1: s(27), y1: s(46), x2: s(27), y2: s(10), color: GREEN })
-  canvas.drawLine({ x1: s(27), y1: s(10), x2: s(13), y2: s(24), color: GREEN })
-  canvas.drawLine({ x1: s(27), y1: s(10), x2: s(41), y2: s(24), color: GREEN })
+  // straight
+  canvas.drawLine({ x1: s(20), y1: s(34), x2: s(20), y2: s(7), color: GREEN })
+  canvas.drawLine({ x1: s(20), y1: s(7), x2: s(9), y2: s(18), color: GREEN })
+  canvas.drawLine({ x1: s(20), y1: s(7), x2: s(31), y2: s(18), color: GREEN })
 }
 
 Page(
@@ -129,6 +113,7 @@ Page(
     state: {
       pollTimer: null,
       sleepTimer: null,
+      zoomToastTimer: null,
       keepAwakeTicks: 0,
       alwaysOnDark: false,
       wakeDurationMs: 12000,
@@ -136,8 +121,7 @@ Page(
       destroyed: false,
       vibrator: null,
       lastManeuver: '',
-      lastSpeedSignKey: '',
-      lastOverspeedVibMs: 0,
+      pillVisible: false,
       mapSeq: 0,
       zoom: 16,
       hasRealMap: false,
@@ -147,7 +131,6 @@ Page(
 
     onInit() {
       this.state.destroyed = false
-      // Brief initial wake so rider can verify connection; auto-sleep follows if Always-On Dark is off.
       this.triggerWake(10000)
       try {
         this.state.vibrator = new Vibrator()
@@ -209,15 +192,52 @@ Page(
       }
     },
 
-    build() {
-      const headerH = s(120)
-      const footerH = s(110)
-      const footerY = SCREEN_H - footerH
-      const midY = Math.round((headerH + footerY) / 2)
-      const signSz = s(56)
-      const zoomSz = s(52)
+    showZoomToast(text) {
+      const toast = this.state.widgets.zoomToast
+      if (!toast) return
+      toast.setProperty(prop.MORE, {
+        text: text,
+        visible: true
+      })
+      if (this.state.zoomToastTimer) {
+        clearTimeout(this.state.zoomToastTimer)
+      }
+      this.state.zoomToastTimer = setTimeout(() => {
+        this.state.zoomToastTimer = null
+        if (!this.state.destroyed && this.state.widgets.zoomToast) {
+          this.state.widgets.zoomToast.setProperty(prop.VISIBLE, false)
+        }
+      }, 1500)
+    },
 
-      // 1. Base AMOLED black-blue background
+    setTurnPillVisible(visible) {
+      const w = this.state.widgets
+      if (this.state.pillVisible === visible) return
+      this.state.pillVisible = visible
+      try {
+        if (w.turnPillBg) w.turnPillBg.setProperty(prop.VISIBLE, visible)
+        if (w.arrowCanvas) w.arrowCanvas.setProperty(prop.VISIBLE, visible)
+        if (w.distTurn) w.distTurn.setProperty(prop.VISIBLE, visible)
+      } catch (e) {}
+    },
+
+    changeZoom(delta) {
+      const next = Math.max(14, Math.min(18, this.state.zoom + delta))
+      this.triggerWake(this.state.wakeDurationMs)
+      if (next === this.state.zoom) {
+        this.showZoomToast(next + 'x')
+        return
+      }
+      this.state.zoom = next
+      this.showZoomToast(next + 'x')
+      // Poll immediately so phone renders the new zoom without waiting for timer
+      this.fetchNav()
+    },
+
+    build() {
+      const midY = Math.round(SCREEN_H / 2)
+
+      // 1. AMOLED base background
       createWidget(widget.FILL_RECT, {
         x: 0,
         y: 0,
@@ -226,7 +246,7 @@ Page(
         color: 0x05090e
       })
 
-      // 2. FULL-SCREEN live OSM map image
+      // 2. 100% FULL-SCREEN live OSM map image
       this.state.widgets.mapImg = createWidget(widget.IMG, {
         x: 0,
         y: 0,
@@ -236,17 +256,17 @@ Page(
         src: 'map_bg.png'
       })
 
-      // Tap anywhere on the map area to manually wake screen & refresh immediately
+      // Tap anywhere on the map to wake screen & refresh immediately
       if (this.state.widgets.mapImg && typeof this.state.widgets.mapImg.addEventListener === 'function') {
         try {
           this.state.widgets.mapImg.addEventListener(event.CLICK_UP, () => {
             this.triggerWake(this.state.wakeDurationMs)
-            this.scheduleNextPoll(100)
+            this.fetchNav()
           })
         } catch (e) {}
       }
 
-      // 3. Fallback vector canvas (deleted permanently once real OSM map loads)
+      // 3. Fallback vector canvas (removed permanently once real OSM map arrives)
       this.state.widgets.canvas = createWidget(widget.CANVAS, {
         x: 0,
         y: 0,
@@ -254,194 +274,98 @@ Page(
         h: SCREEN_H
       })
 
-      // 4. TOP HEADER (Active 2 Round bezel-safe)
-      createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: 0,
-        w: SCREEN_W,
-        h: headerH,
-        color: 0x080e16,
-        alpha: 240
-      })
-      this.state.widgets.topDivider = createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: headerH,
-        w: SCREEN_W,
-        h: 3,
-        color: 0x1e344d
-      })
+      // 4. MINIMAL FLOATING TURN PILL (only shown while navigating — hidden when idle!)
+      const pillW = s(196)
+      const pillH = s(56)
+      const pillX = Math.round((SCREEN_W - pillW) / 2)
+      const pillY = s(32)
 
-      const arrowX = s(108)
-      const textX = s(170)
-      const textW = s(205)
+      this.state.widgets.turnPillBg = createWidget(widget.FILL_RECT, {
+        x: pillX,
+        y: pillY,
+        w: pillW,
+        h: pillH,
+        radius: Math.round(pillH / 2),
+        color: 0x080e16,
+        alpha: 225,
+        visible: false
+      })
 
       this.state.widgets.arrowCanvas = createWidget(widget.CANVAS, {
-        x: arrowX,
-        y: s(36),
-        w: s(54),
-        h: s(54)
+        x: pillX + s(18),
+        y: pillY + s(8),
+        w: s(40),
+        h: s(40),
+        visible: false
       })
-      drawManeuverIcon(this.state.widgets.arrowCanvas, 'idle')
 
       this.state.widgets.distTurn = createWidget(widget.TEXT, {
-        x: textX,
-        y: s(26),
-        w: textW,
-        h: s(46),
+        x: pillX + s(66),
+        y: pillY,
+        w: pillW - s(80),
+        h: pillH,
         color: 0xffffff,
-        text_size: s(36),
+        text_size: s(28),
         align_h: align.LEFT,
         align_v: align.CENTER_V,
-        text: 'Siap'
+        text: '',
+        visible: false
       })
 
-      this.state.widgets.street = createWidget(widget.TEXT, {
-        x: textX,
-        y: s(72),
-        w: textW,
-        h: s(34),
-        color: 0x9fb3c8,
-        text_size: s(21),
-        align_h: align.LEFT,
-        align_v: align.CENTER_V,
-        text: 'Buka GMaps / Z-Nav'
-      })
-
-      // 4b. SPEED LIMIT SIGN (left side of map)
-      const signY = midY - Math.round(signSz / 2)
-      this.state.widgets.speedSignCanvas = createWidget(widget.CANVAS, {
-        x: s(18),
-        y: signY,
-        w: signSz,
-        h: signSz
-      })
-      this.state.widgets.speedSignText = createWidget(widget.TEXT, {
-        x: s(18),
-        y: signY,
-        w: signSz,
-        h: signSz,
-        color: 0x0b0f14,
-        text_size: s(22),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: ''
-      })
-
-      // 5. FLOATING ZOOM + / - BUTTONS (right side of map)
-      const zoomX = SCREEN_W - s(18) - zoomSz
-      createWidget(widget.BUTTON, {
-        x: zoomX,
-        y: midY - zoomSz - s(6),
-        w: zoomSz,
-        h: zoomSz,
-        radius: Math.round(zoomSz / 2),
-        normal_color: 0x080e16,
-        press_color: 0x00a8ff,
-        color: 0xffffff,
-        text_size: s(30),
-        text: '+',
-        click_func: () => {
-          this.triggerWake(this.state.wakeDurationMs)
-          if (this.state.zoom < 18) {
-            this.state.zoom++
-            this.state.widgets.status.setProperty(prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
-            this.scheduleNextPoll(100)
-          }
-        }
-      })
-
-      createWidget(widget.BUTTON, {
-        x: zoomX,
-        y: midY + s(6),
-        w: zoomSz,
-        h: zoomSz,
-        radius: Math.round(zoomSz / 2),
-        normal_color: 0x080e16,
-        press_color: 0x00a8ff,
-        color: 0xffffff,
-        text_size: s(30),
-        text: '-',
-        click_func: () => {
-          this.triggerWake(this.state.wakeDurationMs)
-          if (this.state.zoom > 14) {
-            this.state.zoom--
-            this.state.widgets.status.setProperty(prop.TEXT, 'Zoom ' + this.state.zoom + 'x')
-            this.scheduleNextPoll(100)
-          }
-        }
-      })
-
-      // 6. BOTTOM TELEMETRY FOOTER
-      this.state.widgets.bottomDivider = createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: footerY - 3,
-        w: SCREEN_W,
-        h: 3,
-        color: 0x1e344d
-      })
-      createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: footerY,
-        w: SCREEN_W,
-        h: footerH,
-        color: 0x080e16,
-        alpha: 240
-      })
-
-      const sidePad = s(84)
-      const colW = Math.floor((SCREEN_W - sidePad * 2) / 3)
-      const rowY = footerY + s(10)
-
-      this.state.widgets.eta = createWidget(widget.TEXT, {
-        x: sidePad,
-        y: rowY,
-        w: colW,
-        h: s(36),
+      // 5. TRANSIENT ZOOM LEVEL TOAST (auto-hides after 1.5s)
+      const toastW = s(86)
+      const toastH = s(40)
+      this.state.widgets.zoomToast = createWidget(widget.TEXT, {
+        x: Math.round((SCREEN_W - toastW) / 2),
+        y: SCREEN_H - s(76),
+        w: toastW,
+        h: toastH,
         color: 0x00e5ff,
         text_size: s(24),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
-        text: '-- mnt'
+        text: '',
+        visible: false
       })
 
-      this.state.widgets.totalDist = createWidget(widget.TEXT, {
-        x: sidePad + colW,
-        y: rowY,
-        w: colW,
-        h: s(36),
+      // 6. FLOATING ZOOM + / - BUTTONS (drawn last so always topmost, inset from round bezel)
+      const zoomSz = s(60)
+      const zoomX = SCREEN_W - s(30) - zoomSz
+
+      createWidget(widget.BUTTON, {
+        x: zoomX,
+        y: midY - zoomSz - s(10),
+        w: zoomSz,
+        h: zoomSz,
+        radius: Math.round(zoomSz / 2),
+        normal_color: 0x0b1420,
+        press_color: 0x00e5ff,
         color: 0xffffff,
-        text_size: s(24),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '-- km'
+        text_size: s(34),
+        text: '+',
+        click_func: () => {
+          this.changeZoom(1)
+        }
       })
 
-      this.state.widgets.speed = createWidget(widget.TEXT, {
-        x: sidePad + colW * 2,
-        y: rowY,
-        w: colW,
-        h: s(36),
-        color: 0xffc107,
-        text_size: s(24),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: '0 km/j'
-      })
-
-      this.state.widgets.status = createWidget(widget.TEXT, {
-        x: s(110),
-        y: footerY + s(50),
-        w: s(260),
-        h: s(26),
-        color: 0x829ab1,
-        text_size: s(18),
-        align_h: align.CENTER_H,
-        align_v: align.CENTER_V,
-        text: 'Menghubungkan...'
+      createWidget(widget.BUTTON, {
+        x: zoomX,
+        y: midY + s(10),
+        w: zoomSz,
+        h: zoomSz,
+        radius: Math.round(zoomSz / 2),
+        normal_color: 0x0b1420,
+        press_color: 0x00e5ff,
+        color: 0xffffff,
+        text_size: s(34),
+        text: '-',
+        click_func: () => {
+          this.changeZoom(-1)
+        }
       })
 
       this.drawMiniMap([])
-      this.scheduleNextPoll(300)
+      this.scheduleNextPoll(250)
     },
 
     onReceivedFile(file) {
@@ -511,48 +435,25 @@ Page(
           if (this.state.destroyed) return
           if (res && res.ok && res.data) {
             this.updateUI(res.data)
-          } else {
-            const msg = res && res.error ? res.error : 'Server HP mati'
-            this.state.widgets.status.setProperty(prop.TEXT, msg)
           }
           this.scheduleNextPoll(1000)
         })
-        .catch((err) => {
+        .catch(() => {
           if (this.state.destroyed) return
-          const errStr =
-            err && err.message
-              ? err.message
-              : typeof err === 'string'
-                ? err
-                : 'BLE timeout'
-          this.state.widgets.status.setProperty(
-            prop.TEXT,
-            'Err: ' + String(errStr).slice(0, 24)
-          )
           this.scheduleNextPoll(1500)
         })
     },
 
     updateUI(nav) {
-      const w = this.state.widgets
       if (typeof nav.wakeDurationMs === 'number' && nav.wakeDurationMs >= 5000) {
         this.state.wakeDurationMs = nav.wakeDurationMs
       }
       this.applyDisplayMode(Boolean(nav.alwaysOnDark))
-      this.updateSpeedLimitUI(nav)
 
       if (!nav.active) {
-        if (this.state.lastManeuver !== 'idle') {
-          this.state.lastManeuver = 'idle'
-          drawManeuverIcon(w.arrowCanvas, 'idle')
-        }
-        w.distTurn.setProperty(prop.TEXT, 'Siap')
-        w.street.setProperty(prop.TEXT, 'Buka GMaps / Z-Nav')
-        w.eta.setProperty(prop.TEXT, '--')
-        w.totalDist.setProperty(prop.TEXT, '--')
-        w.speed.setProperty(prop.TEXT, (nav.speedKmh || 0) + ' km/j')
-        const modeTag = this.state.alwaysOnDark ? 'AOD' : 'AutoWake'
-        w.status.setProperty(prop.TEXT, modeTag + ' • Terhubung')
+        // Pure map when idle — zero status text clutter
+        this.setTurnPillVisible(false)
+        this.state.lastManeuver = ''
         if (!this.state.hasRealMap) {
           this.drawMiniMap([])
         }
@@ -567,80 +468,22 @@ Page(
         }
       }
 
+      const w = this.state.widgets
       const maneuver = nav.maneuver || 'straight'
+      this.setTurnPillVisible(true)
+
       if (this.state.lastManeuver !== maneuver) {
         this.state.lastManeuver = maneuver
         drawManeuverIcon(w.arrowCanvas, maneuver)
       }
 
-      w.distTurn.setProperty(prop.TEXT, formatDistance(nav.distanceToTurn))
-      w.street.setProperty(prop.TEXT, nav.nextStreet || nav.streetName || 'Ikuti rute')
-      w.eta.setProperty(prop.TEXT, formatEta(nav.etaSeconds))
-      w.totalDist.setProperty(
-        prop.TEXT,
-        nav.totalDistance > 0 ? formatDistance(nav.totalDistance) : '--'
-      )
-      w.speed.setProperty(prop.TEXT, Math.round(nav.speedKmh || 0) + ' km/j')
-
-      const srcBadge = nav.source === 'gmaps' ? 'GM' : 'OSM'
-      const modeTag = this.state.alwaysOnDark ? 'AOD' : 'AW'
-      const arr = nav.arrivalTime ? 'Tiba ' + nav.arrivalTime : 'Aktif'
-      w.status.setProperty(prop.TEXT, srcBadge + ' • ' + modeTag + ' • ' + arr)
+      const distLabel = formatDistance(nav.distanceToTurn)
+      w.distTurn.setProperty(prop.TEXT, distLabel || '•')
 
       if (!this.state.hasRealMap) {
         this.drawMiniMap(nav.routePoints || [])
       }
       this.handleAutoWakeAndVibration(nav)
-    },
-
-    updateSpeedLimitUI(nav) {
-      const w = this.state.widgets
-      const limit = typeof nav.speedLimit === 'number' ? nav.speedLimit : 0
-      const overspeed = Boolean(nav.overspeed && limit > 0)
-      const signKey = limit + '_' + (overspeed ? '1' : '0')
-      const signSz = s(56)
-      const half = Math.round(signSz / 2)
-
-      if (this.state.lastSpeedSignKey !== signKey) {
-        this.state.lastSpeedSignKey = signKey
-        if (w.speedSignCanvas && w.speedSignText) {
-          w.speedSignCanvas.clear({ x: 0, y: 0, w: signSz, h: signSz })
-          if (limit > 0) {
-            w.speedSignCanvas.drawCircle({
-              center_x: half,
-              center_y: half,
-              radius: s(26),
-              color: 0xe53935
-            })
-            w.speedSignCanvas.drawCircle({
-              center_x: half,
-              center_y: half,
-              radius: s(20),
-              color: overspeed ? 0xffebee : 0xffffff
-            })
-            w.speedSignText.setProperty(prop.MORE, {
-              text: String(limit),
-              color: overspeed ? 0xd50000 : 0x0b0f14
-            })
-          } else {
-            w.speedSignText.setProperty(prop.TEXT, '')
-          }
-        }
-
-        const speedColor = overspeed ? 0xff3b30 : 0xffc107
-        const divColor = overspeed ? 0xff3b30 : 0x1e344d
-        if (w.speed) w.speed.setProperty(prop.COLOR, speedColor)
-        if (w.topDivider) w.topDivider.setProperty(prop.COLOR, divColor)
-        if (w.bottomDivider) w.bottomDivider.setProperty(prop.COLOR, divColor)
-      }
-
-      if (overspeed) {
-        const now = Date.now()
-        if (now - this.state.lastOverspeedVibMs > 15000) {
-          this.state.lastOverspeedVibMs = now
-          this.vibratePattern(2)
-        }
-      }
     },
 
     drawMiniMap(points) {
@@ -725,7 +568,6 @@ Page(
       let wakeNow = Boolean(nav.wakeNow)
       let wakeKey = nav.wakeKey || ''
 
-      // Fallback local threshold check in case older payload omits wakeNow
       if (!wakeKey) {
         const baseKey = maneuver + '_' + (nav.nextStreet || '')
         if (maneuver === 'arrive' && d <= 35) {
@@ -758,6 +600,10 @@ Page(
       if (this.state.sleepTimer) {
         clearTimeout(this.state.sleepTimer)
         this.state.sleepTimer = null
+      }
+      if (this.state.zoomToastTimer) {
+        clearTimeout(this.state.zoomToastTimer)
+        this.state.zoomToastTimer = null
       }
       if (this.state.mapImgPath) {
         try {

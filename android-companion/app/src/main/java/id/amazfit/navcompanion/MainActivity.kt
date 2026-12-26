@@ -667,11 +667,45 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
 
         findViewById<View>(R.id.btnMyLocation).setOnClickListener {
-            requestPermissionsAndStart()
+            val fine = ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine && !coarse) {
+                requestPermissionsAndStart()
+                return@setOnClickListener
+            }
+
+            // Refresh immediately from the newest cached provider fix without resetting active listeners
+            try {
+                val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+                val providers = listOf(
+                    LocationManager.GPS_PROVIDER,
+                    LocationManager.NETWORK_PROVIDER,
+                    LocationManager.PASSIVE_PROVIDER
+                )
+                var freshest: Location? = null
+                for (p in providers) {
+                    try {
+                        val loc = lm.getLastKnownLocation(p)
+                        if (loc != null && (freshest == null || loc.time > freshest.time)) {
+                            freshest = loc
+                        }
+                    } catch (_: Exception) {}
+                }
+                if (freshest != null) {
+                    currentLocation = GeoPoint(freshest.latitude, freshest.longitude)
+                    hasLocationFix = true
+                    userMarker?.position = currentLocation
+                } else if (!hasLocationFix) {
+                    startLocationUpdates()
+                }
+            } catch (_: Exception) {}
+
+            mapView.controller.setZoom(17.5)
             mapView.controller.animateTo(currentLocation)
-            mapView.controller.setZoom(17.0)
+            mapView.invalidate()
+
             if (!hasLocationFix) {
-                Toast.makeText(this, "Menunggu sinyal GPS/Jaringan...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Mencari sinyal GPS...", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -735,112 +769,160 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         else -> "$setting km/j"
     }
 
+    private fun showInfoTip(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun makeInfoRow(label: String, checked: Boolean, infoTitle: String, infoMsg: String, onToggle: (Boolean) -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val sw = Switch(this).apply {
+            text = label
+            isChecked = checked
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnCheckedChangeListener { _, isOn -> onToggle(isOn) }
+        }
+        val btnInfo = TextView(this).apply {
+            text = " ⓘ "
+            textSize = 18f
+            alpha = 0.75f
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setOnClickListener { showInfoTip(infoTitle, infoMsg) }
+        }
+        row.addView(sw)
+        row.addView(btnInfo)
+        return row
+    }
+
+    private fun makeDivider(): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(10)
+        }
+        setBackgroundColor(Color.parseColor("#2A3A4A"))
+    }
+
+    private fun makeSectionLabel(textStr: String): TextView = TextView(this).apply {
+        text = textStr
+        textSize = 13f
+        alpha = 0.7f
+        setTypeface(null, android.graphics.Typeface.BOLD)
+        setPadding(0, dp(2), 0, dp(4))
+    }
+
     private fun showSettingsDialog() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(8))
+            setPadding(dp(20), dp(14), dp(20), dp(12))
         }
 
-        // 1. Google Maps Sync (Primary Mode)
-        val tvGmapsTitle = TextView(this).apply {
-            text = "🗺️ Sync Google Maps (Mode Utama)"
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }
-        val tvGmapsStatus = TextView(this).apply {
-            val granted = GmapsNavState.isNotificationAccessEnabled(this@MainActivity)
-            val live = GmapsNavState.get().isFresh()
-            text = when {
-                !granted -> "Status: ⚠️ Izin Akses Notifikasi belum aktif"
-                live -> "Status: Aktif • Google Maps sedang bernavigasi ✓"
-                else -> "Status: Siap ✓ (buka rute di Google Maps + TWS)"
-            }
-            textSize = 12f
-            alpha = 0.85f
-            setPadding(0, dp(2), 0, dp(4))
-        }
-        val swGmapsSync = Switch(this).apply {
-            text = "Aktifkan Sync Google Maps (TTS otomatis dibisukan)"
-            isChecked = SavedPlacesManager.isGmapsSyncEnabled(this@MainActivity)
-            setPadding(0, dp(2), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                SavedPlacesManager.setGmapsSyncEnabled(this@MainActivity, checked)
+        // 1. Google Maps Sync
+        val granted = GmapsNavState.isNotificationAccessEnabled(this)
+        container.addView(makeSectionLabel("GOOGLE MAPS SYNC"))
+        container.addView(
+            makeInfoRow(
+                label = "Sync Google Maps",
+                checked = SavedPlacesManager.isGmapsSyncEnabled(this),
+                infoTitle = "Sync Google Maps",
+                infoMsg = "Membaca arah & jarak belok dari notifikasi Google Maps sambil menampilkan garis panduan cyan tebal di peta jam. Suara tetap pure dari Google Maps di TWS (TTS aplikasi otomatis dibisukan)."
+            ) { checked ->
+                SavedPlacesManager.setGmapsSyncEnabled(this, checked)
                 pushPayload(active = isNavigating, forceMapRender = false)
                 refreshStatusLabels()
             }
-        }
-        val btnNotifAccess = Button(this).apply {
-            text = "🔓 Buka Izin Akses Notifikasi Android"
+        )
+        container.addView(Button(this).apply {
+            text = if (granted) "Akses Notifikasi: Aktif ✓" else "Aktifkan Akses Notifikasi ⚠️"
             setOnClickListener {
                 try {
                     startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 } catch (_: Exception) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Buka Pengaturan → Notifikasi → Akses Notifikasi → Z-Navigation",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    showInfoTip("Akses Notifikasi", "Buka Pengaturan → Aplikasi → Akses khusus → Akses notifikasi → Z-Navigation.")
                 }
             }
-        }
+        })
 
-        // 2. Watch Display & Smart Auto-Wake (Amazfit Active 2 Round)
-        val tvWakeTitle = TextView(this).apply {
-            text = "⌚ Layar & Auto-Wake (Active 2 Round)"
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(14), 0, dp(4))
-        }
-        val swAlwaysOnDark = Switch(this).apply {
-            text = "Always-On Dark Mode (opsional, hemat AMOLED)"
-            isChecked = SavedPlacesManager.isAlwaysOnDarkEnabled(this@MainActivity)
-            setPadding(0, dp(2), 0, dp(4))
-            setOnCheckedChangeListener { _, checked ->
-                SavedPlacesManager.setAlwaysOnDarkEnabled(this@MainActivity, checked)
-                if (checked) {
-                    darkMapMode = true
-                }
+        container.addView(makeDivider())
+
+        // 2. Watch Display & Auto-Wake
+        container.addView(makeSectionLabel("LAYAR JAM (ACTIVE 2)"))
+        container.addView(
+            makeInfoRow(
+                label = "Always-On Dark Mode",
+                checked = SavedPlacesManager.isAlwaysOnDarkEnabled(this),
+                infoTitle = "Always-On Dark Mode",
+                infoMsg = "ON: layar AMOLED gelap tetap menyala terus selama navigasi.\nOFF (default): layar redup/mati di jalan lurus dan bangun otomatis saat mendekati belokan (lebih hemat baterai)."
+            ) { checked ->
+                SavedPlacesManager.setAlwaysOnDarkEnabled(this, checked)
+                if (checked) darkMapMode = true
                 pushPayload(active = isNavigating, forceMapRender = checked)
             }
-        }
+        )
+        container.addView(
+            makeInfoRow(
+                label = "Backup Wake Notifikasi",
+                checked = SavedPlacesManager.isWakeBackupNotifEnabled(this),
+                infoTitle = "Backup Wake Notifikasi",
+                infoMsg = "Aktifkan hanya jika layar jam tidur dalam dan telat bangun saat belokan. Mengirim notifikasi singkat sekali pakai agar Zepp OS membangunkan layar jam seketika."
+            ) { checked ->
+                SavedPlacesManager.setWakeBackupNotifEnabled(this, checked)
+            }
+        )
+
         val btnWakePrimary = Button(this).apply {
-            text = "Jarak Wake Utama: ${SavedPlacesManager.getWakeDistancePrimaryM(this@MainActivity)} m"
+            text = "Wake Utama: ${SavedPlacesManager.getWakeDistancePrimaryM(this@MainActivity)} m"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val btnWakeFinal = Button(this).apply {
+            text = "Wake Dekat: ${SavedPlacesManager.getWakeDistanceFinalM(this@MainActivity)} m"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         btnWakePrimary.setOnClickListener {
             val values = intArrayOf(100, 150, 200, 300, 400)
-            val labels = values.map { "$it meter sebelum belokan" }.toTypedArray()
+            val labels = values.map { "$it m" }.toTypedArray()
             val cur = values.indexOf(SavedPlacesManager.getWakeDistancePrimaryM(this)).coerceAtLeast(0)
             AlertDialog.Builder(this)
                 .setTitle("Jarak Wake Utama")
                 .setSingleChoiceItems(labels, cur) { dlg, which ->
                     SavedPlacesManager.setWakeDistancePrimaryM(this, values[which])
-                    btnWakePrimary.text = "Jarak Wake Utama: ${values[which]} m"
+                    btnWakePrimary.text = "Wake Utama: ${values[which]} m"
                     pushPayload(active = isNavigating, forceMapRender = false)
                     dlg.dismiss()
                 }
                 .setNegativeButton("Batal", null)
                 .show()
         }
-        val btnWakeFinal = Button(this).apply {
-            text = "Jarak Wake Dekat: ${SavedPlacesManager.getWakeDistanceFinalM(this@MainActivity)} m"
-        }
         btnWakeFinal.setOnClickListener {
             val values = intArrayOf(30, 50, 80, 100)
-            val labels = values.map { "$it meter sebelum belokan" }.toTypedArray()
+            val labels = values.map { "$it m" }.toTypedArray()
             val cur = values.indexOf(SavedPlacesManager.getWakeDistanceFinalM(this)).coerceAtLeast(0)
             AlertDialog.Builder(this)
                 .setTitle("Jarak Wake Dekat")
                 .setSingleChoiceItems(labels, cur) { dlg, which ->
                     SavedPlacesManager.setWakeDistanceFinalM(this, values[which])
-                    btnWakeFinal.text = "Jarak Wake Dekat: ${values[which]} m"
+                    btnWakeFinal.text = "Wake Dekat: ${values[which]} m"
                     pushPayload(active = isNavigating, forceMapRender = false)
                     dlg.dismiss()
                 }
                 .setNegativeButton("Batal", null)
                 .show()
         }
+        val wakeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(btnWakePrimary)
+            addView(btnWakeFinal)
+        }
+        container.addView(wakeRow)
+
         val btnWakeDuration = Button(this).apply {
-            text = "Durasi Layar Menyala: ${SavedPlacesManager.getWakeDurationSec(this@MainActivity)} detik"
+            text = "Durasi Layar Nyala: ${SavedPlacesManager.getWakeDurationSec(this@MainActivity)} dtk"
         }
         btnWakeDuration.setOnClickListener {
             val values = intArrayOf(8, 12, 15, 20, 30)
@@ -850,102 +932,61 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 .setTitle("Durasi Layar Menyala")
                 .setSingleChoiceItems(labels, cur) { dlg, which ->
                     SavedPlacesManager.setWakeDurationSec(this, values[which])
-                    btnWakeDuration.text = "Durasi Layar Menyala: ${values[which]} detik"
+                    btnWakeDuration.text = "Durasi Layar Nyala: ${values[which]} dtk"
                     pushPayload(active = isNavigating, forceMapRender = false)
                     dlg.dismiss()
                 }
                 .setNegativeButton("Batal", null)
                 .show()
         }
-        val swWakeBackupNotif = Switch(this).apply {
-            text = "🔔 Notifikasi Backup Auto-Wake"
-            isChecked = SavedPlacesManager.isWakeBackupNotifEnabled(this@MainActivity)
-            setPadding(0, dp(6), 0, dp(2))
-            setOnCheckedChangeListener { _, checked ->
-                SavedPlacesManager.setWakeBackupNotifEnabled(this@MainActivity, checked)
-                if (checked) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Aktif! Izinkan 'Z-Navigation' di Zepp → Notifikasi Aplikasi agar layar jam pasti bangun",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-        val tvWakeHint = TextView(this).apply {
-            text = "Default hemat baterai: layar jam redup/mati di jalan lurus dan bangun otomatis + getar saat mendekati belokan. Aktifkan notifikasi backup jika layar jam tidur dalam."
-            textSize = 12f
-            alpha = 0.78f
-            setPadding(0, 0, 0, dp(10))
-        }
+        container.addView(btnWakeDuration)
 
-        // 3. Speed limit row
-        val tvSpeedTitle = TextView(this).apply {
-            text = "🚨 Peringatan Batas Kecepatan"
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(8), 0, 0)
-        }
-        val btnSpeedMode = Button(this).apply {
-            text = "Batas: ${speedLimitLabel(SavedPlacesManager.getSpeedLimitSetting(this@MainActivity))}"
-        }
-        btnSpeedMode.setOnClickListener {
-            val values = intArrayOf(-1, 40, 50, 60, 80, 100, 0)
-            val labels = values.map { speedLimitLabel(it) }.toTypedArray()
-            val currentIdx = values.indexOf(SavedPlacesManager.getSpeedLimitSetting(this)).coerceAtLeast(0)
-            AlertDialog.Builder(this)
-                .setTitle("Pilih Batas Kecepatan")
-                .setSingleChoiceItems(labels, currentIdx) { dlg, which ->
-                    SavedPlacesManager.setSpeedLimitSetting(this, values[which])
-                    btnSpeedMode.text = "Batas: ${speedLimitLabel(values[which])}"
-                    pushPayload(active = isNavigating, forceMapRender = false)
-                    dlg.dismiss()
-                }
-                .setNegativeButton("Batal", null)
-                .show()
-        }
+        container.addView(makeDivider())
 
-        // 4. Offline Maps cache section
+        // 3. Cache Peta (auto-capped at 50 MB)
         val (tileCount, sizeMb) = NavMapRenderer.getOfflineCacheStats()
-        val tvOfflineTitle = TextView(this).apply {
-            text = "📥 Peta Offline (HP & Active 2)"
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(14), 0, 0)
+        container.addView(makeSectionLabel("CACHE PETA (AUTO-BATAS ${NavMapRenderer.MAX_CACHE_MB} MB)"))
+        val tvCacheRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
         }
         val tvOfflineStats = TextView(this).apply {
-            text = String.format(Locale.US, "Tersimpan: %d tile (%.1f MB) — berbagi cache HP & Jam", tileCount, sizeMb)
-            textSize = 12f
-            setPadding(0, dp(4), 0, dp(8))
+            text = String.format(Locale.US, "%.1f / %d MB (%d tile)", sizeMb, NavMapRenderer.MAX_CACHE_MB, tileCount)
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val btnCacheInfo = TextView(this).apply {
+            text = " ⓘ "
+            textSize = 18f
+            alpha = 0.75f
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setOnClickListener {
+                showInfoTip(
+                    "Auto-Cache Peta (${NavMapRenderer.MAX_CACHE_MB} MB)",
+                    "Peta disimpan sementara agar cepat dimuat & tetap tampil saat sinyal hilang. Untuk perjalanan jauh (misal 200 km), tile paling lama otomatis dihapus saat melewati ${NavMapRenderer.MAX_CACHE_MB} MB — memori HP tidak akan penuh."
+                )
+            }
+        }
+        tvCacheRow.addView(tvOfflineStats)
+        tvCacheRow.addView(btnCacheInfo)
+        container.addView(tvCacheRow)
+
+        val cacheBtns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val btnDownloadArea = Button(this).apply {
-            text = "📥 Unduh Area Sekitar (Radius 3.5 km)"
+            text = "Unduh 3.5 km"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnClearCache = Button(this).apply {
-            text = "🗑️ Hapus Cache Peta Offline"
+            text = "Hapus Cache"
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-
-        container.addView(tvGmapsTitle)
-        container.addView(tvGmapsStatus)
-        container.addView(swGmapsSync)
-        container.addView(btnNotifAccess)
-        container.addView(tvWakeTitle)
-        container.addView(swAlwaysOnDark)
-        container.addView(btnWakePrimary)
-        container.addView(btnWakeFinal)
-        container.addView(btnWakeDuration)
-        container.addView(swWakeBackupNotif)
-        container.addView(tvWakeHint)
-        container.addView(tvSpeedTitle)
-        container.addView(btnSpeedMode)
-        container.addView(tvOfflineTitle)
-        container.addView(tvOfflineStats)
-        container.addView(btnDownloadArea)
-        container.addView(btnClearCache)
+        cacheBtns.addView(btnDownloadArea)
+        cacheBtns.addView(btnClearCache)
+        container.addView(cacheBtns)
 
         val scroll = ScrollView(this).apply { addView(container) }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("⚙️ Pengaturan Z-Navigation")
+            .setTitle("Pengaturan")
             .setView(scroll)
             .setPositiveButton("Tutup", null)
             .create()
@@ -961,8 +1002,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         btnClearCache.setOnClickListener {
             NavMapRenderer.clearOfflineCache()
             mapView.tileProvider.clearTileCache()
-            tvOfflineStats.text = "Tersimpan: 0 tile (0.0 MB) — cache dibersihkan"
-            Toast.makeText(this, "Cache peta offline dihapus", Toast.LENGTH_SHORT).show()
+            tvOfflineStats.text = "0.0 / ${NavMapRenderer.MAX_CACHE_MB} MB (0 tile)"
+            Toast.makeText(this, "Cache dibersihkan", Toast.LENGTH_SHORT).show()
         }
 
         dialog.show()
