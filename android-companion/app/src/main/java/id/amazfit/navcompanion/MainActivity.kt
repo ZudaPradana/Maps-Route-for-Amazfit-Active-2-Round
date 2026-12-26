@@ -262,7 +262,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                     openRoutePreview(resolved.point, resolved.label.ifBlank { "Tujuan Google Maps" })
                 }
             } else if (resolved.searchQuery.isNotBlank()) {
-                val results = OsmRouter.searchPlaces(resolved.searchQuery, currentLocation)
+                val results = OsmRouter.searchSuggestions(resolved.searchQuery, biasLocation = currentLocation)
                 val top = results.firstOrNull()
                 runOnUiThread {
                     if (top != null) {
