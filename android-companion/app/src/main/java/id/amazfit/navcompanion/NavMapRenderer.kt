@@ -312,7 +312,9 @@ object NavMapRenderer {
         headingDeg: Double,
         route: List<GeoPoint>?,
         zoom: Int = 16,
-        darkMode: Boolean = true
+        darkMode: Boolean = true,
+        maneuver: String = "",
+        distanceToTurn: Int = 0
     ): ByteArray? {
         return try {
             val z = zoom.coerceIn(14, 18)
@@ -386,6 +388,11 @@ object NavMapRenderer {
 
             canvas.restore()
 
+            // Google Maps Sync mode: draw bold glowing cyan directional path on top of the road map
+            if (route.isNullOrEmpty() && maneuver.isNotBlank() && maneuver != "idle") {
+                drawBoldManeuverGuide(canvas, cx, cy, maneuver, distanceToTurn, darkMode)
+            }
+
             val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
                 color = if (darkMode) Color.parseColor("#5500E5FF") else Color.parseColor("#441A73E8")
@@ -419,5 +426,167 @@ object NavMapRenderer {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun drawBoldManeuverGuide(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        maneuver: String,
+        distanceToTurn: Int,
+        darkMode: Boolean
+    ) {
+        val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = if (darkMode) Color.parseColor("#003B5C") else Color.parseColor("#0B2545")
+            strokeWidth = 18f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
+            strokeWidth = 11f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val arrowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
+        }
+
+        // Visual stem shrinks as the rider gets closer to the turn
+        val d = distanceToTurn.coerceIn(0, 350)
+        val stemLen = when {
+            d <= 30 -> 36f
+            d >= 220 -> 92f
+            else -> 36f + ((d - 30f) / 190f) * 56f
+        }
+        val turnY = cy - stemLen
+
+        val path = Path()
+        var tipX = cx
+        var tipY = cy - 122f
+        var tipAngleDeg = -90.0 // pointing up
+
+        when (maneuver) {
+            "turn-left" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY)
+                path.lineTo(cx - 66f, turnY)
+                tipX = cx - 72f
+                tipY = turnY
+                tipAngleDeg = 180.0
+            }
+            "turn-right" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY)
+                path.lineTo(cx + 66f, turnY)
+                tipX = cx + 72f
+                tipY = turnY
+                tipAngleDeg = 0.0
+            }
+            "slight-left" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, cy - stemLen * 0.6f)
+                path.lineTo(cx - 50f, cy - stemLen * 0.6f - 50f)
+                tipX = cx - 54f
+                tipY = cy - stemLen * 0.6f - 54f
+                tipAngleDeg = -135.0
+            }
+            "slight-right" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, cy - stemLen * 0.6f)
+                path.lineTo(cx + 50f, cy - stemLen * 0.6f - 50f)
+                tipX = cx + 54f
+                tipY = cy - stemLen * 0.6f - 54f
+                tipAngleDeg = -45.0
+            }
+            "sharp-left" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY)
+                path.lineTo(cx - 48f, turnY + 48f)
+                tipX = cx - 52f
+                tipY = turnY + 52f
+                tipAngleDeg = 135.0
+            }
+            "sharp-right" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY)
+                path.lineTo(cx + 48f, turnY + 48f)
+                tipX = cx + 52f
+                tipY = turnY + 52f
+                tipAngleDeg = 45.0
+            }
+            "uturn" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY)
+                path.lineTo(cx - 42f, turnY)
+                path.lineTo(cx - 42f, turnY + 58f)
+                tipX = cx - 42f
+                tipY = turnY + 64f
+                tipAngleDeg = 90.0
+            }
+            "roundabout" -> {
+                path.moveTo(cx, cy)
+                path.lineTo(cx, turnY + 26f)
+                canvas.drawCircle(cx, turnY, 22f, casingPaint)
+                canvas.drawCircle(cx, turnY, 22f, guidePaint)
+                val outPath = Path().apply {
+                    moveTo(cx, turnY - 22f)
+                    lineTo(cx, turnY - 56f)
+                }
+                canvas.drawPath(outPath, casingPaint)
+                canvas.drawPath(outPath, guidePaint)
+                tipX = cx
+                tipY = turnY - 62f
+                tipAngleDeg = -90.0
+            }
+            "arrive" -> {
+                val endY = cy - 72f
+                path.moveTo(cx, cy)
+                path.lineTo(cx, endY)
+                canvas.drawPath(path, casingPaint)
+                canvas.drawPath(path, guidePaint)
+                val outerDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor("#FFC107")
+                }
+                val innerDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor("#00E676")
+                }
+                canvas.drawCircle(cx, endY, 14f, outerDot)
+                canvas.drawCircle(cx, endY, 7f, innerDot)
+                return
+            }
+            else -> {
+                // straight
+                path.moveTo(cx, cy)
+                path.lineTo(cx, cy - 116f)
+                tipX = cx
+                tipY = cy - 122f
+                tipAngleDeg = -90.0
+            }
+        }
+
+        if (!path.isEmpty) {
+            canvas.drawPath(path, casingPaint)
+            canvas.drawPath(path, guidePaint)
+        }
+
+        // Crisp arrowhead pointing in the next road direction
+        val rad = Math.toRadians(tipAngleDeg)
+        val backLeft = rad + Math.toRadians(145.0)
+        val backRight = rad - Math.toRadians(145.0)
+        val headLen = 22f
+        val head = Path().apply {
+            moveTo(tipX, tipY)
+            lineTo((tipX + cos(backLeft) * headLen).toFloat(), (tipY + sin(backLeft) * headLen).toFloat())
+            lineTo((tipX + cos(backRight) * headLen).toFloat(), (tipY + sin(backRight) * headLen).toFloat())
+            close()
+        }
+        canvas.drawPath(head, casingPaint.apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = 5f })
+        canvas.drawPath(head, arrowFill)
     }
 }

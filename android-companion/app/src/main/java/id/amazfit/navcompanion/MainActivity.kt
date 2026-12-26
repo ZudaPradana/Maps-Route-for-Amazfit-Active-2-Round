@@ -148,6 +148,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var lastMapHeading: Double = -999.0
     @Volatile private var lastMapZoom: Int = -1
     @Volatile private var lastMapDark: Boolean = true
+    @Volatile private var lastMapManeuver: String = ""
     @Volatile private var isRenderingMap: Boolean = false
 
     private val routeLines = mutableListOf<Polyline>()
@@ -1368,7 +1369,14 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             }
             NavLocalServer.updatePayload(json.toString())
             if (!skipMapRender) {
-                maybeRenderMapImage(currentLocation, currentHeading, null, forceMapRender)
+                maybeRenderMapImage(
+                    currentLocation,
+                    currentHeading,
+                    null,
+                    forceMapRender,
+                    maneuver = gmaps.maneuver,
+                    distanceToTurn = gmaps.distanceToTurn
+                )
             }
             return
         }
@@ -1637,7 +1645,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         userPos: GeoPoint,
         headingDeg: Double,
         routeGeom: List<GeoPoint>?,
-        force: Boolean
+        force: Boolean,
+        maneuver: String = "",
+        distanceToTurn: Int = 0
     ) {
         if (isRenderingMap) return
         val now = System.currentTimeMillis()
@@ -1648,9 +1658,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val rotated = lastMapHeading < -100.0 || headingDiff >= 18.0
         val zoomChanged = watchZoom != lastMapZoom
         val themeChanged = darkMapMode != lastMapDark
+        val maneuverChanged = maneuver != lastMapManeuver
         val elapsed = now - lastMapRenderMs
 
-        if (!force && !zoomChanged && !themeChanged && ((!moved && !rotated) || elapsed < 3000L)) {
+        if (!force && !zoomChanged && !themeChanged && !maneuverChanged && ((!moved && !rotated) || elapsed < 3000L)) {
             return
         }
 
@@ -1660,12 +1671,21 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         lastMapHeading = headingDeg
         lastMapZoom = watchZoom
         lastMapDark = darkMapMode
+        lastMapManeuver = maneuver
 
         val z = watchZoom
         val dark = darkMapMode
         thread(isDaemon = true, name = "NavMapRender") {
             try {
-                val png = NavMapRenderer.renderMapPng(userPos, headingDeg, routeGeom, zoom = z, darkMode = dark)
+                val png = NavMapRenderer.renderMapPng(
+                    userPos,
+                    headingDeg,
+                    routeGeom,
+                    zoom = z,
+                    darkMode = dark,
+                    maneuver = maneuver,
+                    distanceToTurn = distanceToTurn
+                )
                 if (png != null && png.isNotEmpty()) {
                     NavLocalServer.updateMapPng(png)
                     uiHandler.post {
