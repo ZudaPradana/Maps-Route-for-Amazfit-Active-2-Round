@@ -64,23 +64,17 @@ object NavMapRenderer {
     }
 
     fun createDarkMapColorFilter(): ColorMatrixColorFilter {
+        // Android Auto AMOLED dark style: deep navy-black land, calm thin muted-gray road outlines
         val invert = ColorMatrix(
             floatArrayOf(
-                -0.88f, 0f, 0f, 0f, 235f,
-                0f, -0.88f, 0f, 0f, 240f,
-                0f, 0f, -0.85f, 0f, 248f,
+                -0.84f, 0f, 0f, 0f, 224f,
+                0f, -0.84f, 0f, 0f, 228f,
+                0f, 0f, -0.80f, 0f, 238f,
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        val hueShift = ColorMatrix(
-            floatArrayOf(
-                0.78f, 0.14f, 0.08f, 0f, -12f,
-                0.08f, 0.84f, 0.08f, 0f, -6f,
-                0.08f, 0.14f, 0.90f, 0f, 6f,
-                0f, 0f, 0f, 1f, 0f
-            )
-        )
-        invert.postConcat(hueShift)
+        val desaturate = ColorMatrix().apply { setSaturation(0.22f) }
+        invert.postConcat(desaturate)
         return ColorMatrixColorFilter(invert)
     }
 
@@ -354,10 +348,10 @@ object NavMapRenderer {
             val z = zoom.coerceIn(14, 18)
             val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            canvas.drawColor(if (darkMode) Color.parseColor("#0D1520") else Color.parseColor("#E8ECEF"))
+            canvas.drawColor(if (darkMode) Color.parseColor("#0A0F18") else Color.parseColor("#E8ECEF"))
 
             val cx = WIDTH / 2f
-            val cy = HEIGHT * 0.58f
+            val cy = HEIGHT * 0.67f
             val (userWorldX, userWorldY) = latLonToWorldPx(userPos.latitude, userPos.longitude, z)
 
             val centerTileX = floor(userWorldX / TILE_SIZE).toInt()
@@ -404,15 +398,15 @@ object NavMapRenderer {
 
                 val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = if (darkMode) Color.parseColor("#003B5C") else Color.parseColor("#0B2545")
-                    strokeWidth = 13f
+                    color = if (darkMode) Color.parseColor("#003A70") else Color.parseColor("#0B2545")
+                    strokeWidth = 16f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
                 val routePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
-                    strokeWidth = 8f
+                    color = if (darkMode) Color.parseColor("#009EFF") else Color.parseColor("#1A73E8")
+                    strokeWidth = 10f
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                 }
@@ -427,31 +421,31 @@ object NavMapRenderer {
                 drawBoldManeuverGuide(canvas, cx, cy, maneuver, distanceToTurn, darkMode)
             }
 
-            val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            // Android Auto style blue oval puck with crisp white directional arrow
+            val puckPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = if (darkMode) Color.parseColor("#5500E5FF") else Color.parseColor("#441A73E8")
+                color = Color.parseColor("#1A73E8")
             }
-            val markerFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = Color.parseColor("#00E676")
-            }
-            val markerStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val puckRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                color = Color.WHITE
-                strokeWidth = 3f
-                strokeJoin = Paint.Join.ROUND
+                color = Color.parseColor("#66B8FF")
+                strokeWidth = 2.5f
             }
+            val arrowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.WHITE
+            }
+            canvas.drawOval(cx - 22f, cy - 15f, cx + 22f, cy + 15f, puckPaint)
+            canvas.drawOval(cx - 22f, cy - 15f, cx + 22f, cy + 15f, puckRing)
 
             val arrow = Path().apply {
-                moveTo(cx, cy - 16f)
-                lineTo(cx + 12f, cy + 12f)
-                lineTo(cx, cy + 6f)
-                lineTo(cx - 12f, cy + 12f)
+                moveTo(cx, cy - 11f)
+                lineTo(cx + 9f, cy + 9f)
+                lineTo(cx, cy + 4f)
+                lineTo(cx - 9f, cy + 9f)
                 close()
             }
-            canvas.drawCircle(cx, cy, 20f, haloPaint)
-            canvas.drawPath(arrow, markerFill)
-            canvas.drawPath(arrow, markerStroke)
+            canvas.drawPath(arrow, arrowFill)
 
             val baos = ByteArrayOutputStream()
             bmp.compress(Bitmap.CompressFormat.PNG, 85, baos)
@@ -479,14 +473,14 @@ object NavMapRenderer {
         }
         val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
+            color = if (darkMode) Color.parseColor("#009EFF") else Color.parseColor("#1A73E8")
             strokeWidth = 11f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
         val arrowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = if (darkMode) Color.parseColor("#00E5FF") else Color.parseColor("#1A73E8")
+            color = if (darkMode) Color.parseColor("#009EFF") else Color.parseColor("#1A73E8")
         }
 
         // Visual stem shrinks as the rider gets closer to the turn

@@ -128,7 +128,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var selectedMode: VehicleMode = VehicleMode.MOTORCYCLE
     @Volatile private var avoidTolls: Boolean = true
     @Volatile private var darkMapMode: Boolean = true
-    @Volatile private var watchZoom: Int = 16
+    @Volatile private var watchZoom: Int = 17
 
     // Preview vs Active Navigation state
     @Volatile private var previewDest: GeoPoint? = null
@@ -225,6 +225,54 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
 
         requestPermissionsAndStart()
         uiHandler.post(statusTicker)
+        handleIncomingShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingShareIntent(intent)
+    }
+
+    private fun handleIncomingShareIntent(intent: Intent?) {
+        if (intent == null) return
+        val raw = when (intent.action) {
+            Intent.ACTION_SEND -> if (intent.type?.startsWith("text/") == true) {
+                intent.getStringExtra(Intent.EXTRA_TEXT)
+            } else null
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> null
+        } ?: return
+
+        // Clear action so rotating screen doesn't re-trigger preview
+        intent.action = Intent.ACTION_MAIN
+        Toast.makeText(this, "Membaca titik tujuan dari Google Maps...", Toast.LENGTH_SHORT).show()
+
+        thread(isDaemon = true, name = "GmapsShareResolver") {
+            val resolved = GoogleMapsLinkParser.resolveSharedText(raw)
+            if (resolved == null) {
+                runOnUiThread {
+                    Toast.makeText(this, "Link lokasi tidak dikenali", Toast.LENGTH_LONG).show()
+                }
+                return@thread
+            }
+
+            if (resolved.point != null) {
+                runOnUiThread {
+                    openRoutePreview(resolved.point, resolved.label.ifBlank { "Tujuan Google Maps" })
+                }
+            } else if (resolved.searchQuery.isNotBlank()) {
+                val results = OsmRouter.searchPlaces(resolved.searchQuery, currentLocation)
+                val top = results.firstOrNull()
+                runOnUiThread {
+                    if (top != null) {
+                        openRoutePreview(top.location, top.name)
+                    } else {
+                        Toast.makeText(this, "Lokasi tidak ditemukan: ${resolved.searchQuery}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -1364,7 +1412,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val wakeDurationMs = SavedPlacesManager.getWakeDurationSec(this) * 1000
         val alwaysOnDark = SavedPlacesManager.isAlwaysOnDarkEnabled(this)
 
-        // Primary Mode: Google Maps Notification Sync + Live OSM Map
+        // Primary Mode: Google Maps Notification Sync (+ precise OSM polyline if user shared route!)
         val gmaps = GmapsNavState.get()
         if (SavedPlacesManager.isGmapsSyncEnabled(this) && gmaps.isFresh()) {
             val idleLimit = SavedPlacesManager.getSpeedLimitSetting(this).coerceAtLeast(0)
@@ -1381,6 +1429,18 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                     "$glyph ${formatDistance(gmaps.distanceToTurn.toDouble())}",
                     gmaps.instruction.ifBlank { gmaps.streetName }
                 )
+            }
+
+            // If user shared route from Google Maps into Z-Navigation, overlay the exact OSM blue curve!
+            val sharedRouteGeom = activeRoute?.geometry
+            val sharedDest = activeDestination
+            val nowMs = System.currentTimeMillis()
+            if (sharedRouteGeom != null && sharedDest != null && (nowMs - lastRerouteMs) > 10000L) {
+                val (_, distToShared) = OsmRouter.findClosestPoint(currentLocation, sharedRouteGeom)
+                if (distToShared > 40.0) {
+                    lastRerouteMs = nowMs
+                    rerouteActive(sharedDest)
+                }
             }
 
             val json = JSONObject().apply {
@@ -1413,9 +1473,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 maybeRenderMapImage(
                     currentLocation,
                     currentHeading,
-                    null,
+                    sharedRouteGeom,
                     forceMapRender,
-                    maneuver = gmaps.maneuver,
+                    maneuver = if (sharedRouteGeom.isNullOrEmpty()) gmaps.maneuver else "",
                     distanceToTurn = gmaps.distanceToTurn
                 )
             }
@@ -1462,7 +1522,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val (closestIdx, distToRoute) = OsmRouter.findClosestPoint(currentLocation, route.geometry)
         val dest = activeDestination
         val now = System.currentTimeMillis()
-        if (distToRoute > 65.0 && dest != null && (now - lastRerouteMs) > 10000L) {
+        if (distToRoute > 40.0 && dest != null && (now - lastRerouteMs) > 10000L) {
             lastRerouteMs = now
             rerouteActive(dest)
             return
@@ -1558,7 +1618,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         NavLocalServer.updatePayload(json.toString())
 
         if (!skipMapRender) {
-            maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender)
+            maybeRenderMapImage(currentLocation, effectiveHeading, route.geometry, forceMapRender, distanceToTurn = distToTurn.toInt())
         }
         handleTurnAlerts(nextStep, distToTurn)
 
@@ -1664,6 +1724,8 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     private fun speak(text: String) {
+        // Never talk over Google Maps TWS guidance when Google Maps Sync is enabled
+        if (SavedPlacesManager.isGmapsSyncEnabled(this)) return
         if (!voiceEnabled || !ttsReady) return
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav_${System.currentTimeMillis()}")
     }
@@ -1692,8 +1754,13 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     ) {
         if (isRenderingMap) return
         val now = System.currentTimeMillis()
+        // Adaptive cadence: sharp 1.5s/10m near turns (<=200m), battery-saving 3s/20m on straight roads
+        val nearTurn = distanceToTurn in 1..200
+        val minDistM = if (nearTurn) 10.0 else 20.0
+        val minIntervalMs = if (nearTurn) 1500L else 3000L
+
         val prevPos = lastMapPos
-        val moved = prevPos == null || userPos.distanceToAsDouble(prevPos) >= 15.0
+        val moved = prevPos == null || userPos.distanceToAsDouble(prevPos) >= minDistM
         val rawDiff = abs(headingDeg - lastMapHeading) % 360.0
         val headingDiff = if (rawDiff > 180.0) 360.0 - rawDiff else rawDiff
         val rotated = lastMapHeading < -100.0 || headingDiff >= 18.0
@@ -1702,7 +1769,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val maneuverChanged = maneuver != lastMapManeuver
         val elapsed = now - lastMapRenderMs
 
-        if (!force && !zoomChanged && !themeChanged && !maneuverChanged && ((!moved && !rotated) || elapsed < 3000L)) {
+        if (!force && !zoomChanged && !themeChanged && !maneuverChanged && ((!moved && !rotated) || elapsed < minIntervalMs)) {
             return
         }
 
