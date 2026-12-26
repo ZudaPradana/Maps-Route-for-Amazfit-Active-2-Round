@@ -102,7 +102,7 @@ object NavLocalServer {
                                         if (path.contains("zoom=")) {
                                             val zStr = path.substringAfter("zoom=").substringBefore("&")
                                             zStr.toIntOrNull()?.let { z ->
-                                                if (z in 14..20) onZoomRequested?.invoke(z)
+                                                if (z in 16..20) onZoomRequested?.invoke(z)
                                             }
                                         }
                                         val body = currentJson.get().toByteArray(Charsets.UTF_8)

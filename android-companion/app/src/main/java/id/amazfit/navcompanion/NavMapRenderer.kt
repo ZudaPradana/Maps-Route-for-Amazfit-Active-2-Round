@@ -358,7 +358,7 @@ object NavMapRenderer {
         val wrappedX = ((tx % maxTile) + maxTile) % maxTile
 
         val startZ = min(targetZ, MAX_NATIVE_TILE_ZOOM)
-        val minFallbackZ = max(14, startZ - 2)
+        val minFallbackZ = max(16, startZ - 2)
         for (candidateZ in startZ downTo minFallbackZ) {
             val diff = targetZ - candidateZ
             val scale = 1 shl diff
@@ -390,7 +390,7 @@ object NavMapRenderer {
         distanceToTurn: Int = 0
     ): ByteArray? {
         return try {
-            val z = zoom.coerceIn(14, MAX_ZOOM)
+            val z = zoom.coerceIn(16, MAX_ZOOM)
             val bmp = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             canvas.drawColor(if (darkMode) Color.parseColor("#0A0F18") else Color.parseColor("#E8ECEF"))

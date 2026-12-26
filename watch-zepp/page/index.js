@@ -44,6 +44,7 @@ Page(
       alwaysOnDark: false,
       wakeDurationMs: 12000,
       lastWakeKey: '',
+      lastRerouteSeq: -1,
       lastClockText: '',
       destroyed: false,
       vibrator: null,
@@ -157,7 +158,7 @@ Page(
     },
 
     changeZoom(delta) {
-      const next = Math.max(14, Math.min(20, this.state.zoom + delta))
+      const next = Math.max(16, Math.min(20, this.state.zoom + delta))
       this.triggerWake(this.state.wakeDurationMs)
       this.vibrateShort()
       if (next === this.state.zoom) {
@@ -486,34 +487,40 @@ Page(
     },
 
     handleAutoWakeAndVibration(nav) {
-      const d = nav.distanceToTurn
-      const maneuver = nav.maneuver || 'straight'
-      const primaryM = typeof nav.wakePrimaryM === 'number' ? nav.wakePrimaryM : 200
-      const finalM = typeof nav.wakeFinalM === 'number' ? nav.wakeFinalM : 50
-
-      let wakeNow = Boolean(nav.wakeNow)
-      let wakeKey = nav.wakeKey || ''
-
-      if (!wakeKey) {
-        const baseKey = maneuver + '_' + (nav.nextStreet || '')
-        if (maneuver === 'arrive' && d <= 35) {
-          wakeNow = true
-          wakeKey = baseKey + '_arr'
-        } else if (d > 0 && d <= finalM) {
-          wakeNow = true
-          wakeKey = baseKey + '_f'
-        } else if (d > finalM && d <= primaryM) {
-          wakeNow = true
-          wakeKey = baseKey + '_p'
+      // Reroute alert: gentle vibrate only (no screen wake to save AMOLED battery)
+      if (typeof nav.rerouteSeq === 'number') {
+        if (this.state.lastRerouteSeq === -1) {
+          this.state.lastRerouteSeq = nav.rerouteSeq
+        } else if (nav.rerouteSeq !== this.state.lastRerouteSeq) {
+          this.state.lastRerouteSeq = nav.rerouteSeq
+          this.vibratePattern(3, 180)
         }
       }
 
-      if (wakeNow && wakeKey && wakeKey !== this.state.lastWakeKey) {
+      const d = nav.distanceToTurn
+      const maneuver = nav.maneuver || 'straight'
+      const wakeScreen = Boolean(nav.wakeNow)
+      const hasVibrateFlag = typeof nav.vibrateNow === 'boolean'
+      const vibrateNow = hasVibrateFlag ? nav.vibrateNow : wakeScreen
+      const wakeKey = nav.wakeKey || ''
+
+      if ((wakeScreen || vibrateNow) && wakeKey && wakeKey !== this.state.lastWakeKey) {
         this.state.lastWakeKey = wakeKey
-        if (!this.state.alwaysOnDark) {
+        if (wakeScreen && !this.state.alwaysOnDark) {
           this.triggerWake(this.state.wakeDurationMs)
         }
-        this.vibrateForManeuver(maneuver)
+        if (vibrateNow) {
+          this.vibrateForManeuver(maneuver)
+        }
+      } else if (!hasVibrateFlag && d > 0 && d <= 200) {
+        // Fallback only for legacy payloads without vibrateNow/wakeKey
+        const baseKey = maneuver + '_' + (nav.nextStreet || '')
+        const bucket = d <= 50 ? '_50' : d <= 100 ? '_100' : '_200'
+        const fallbackKey = baseKey + bucket
+        if (fallbackKey !== this.state.lastWakeKey && maneuver !== 'straight') {
+          this.state.lastWakeKey = fallbackKey
+          this.vibrateForManeuver(maneuver)
+        }
       }
     },
 

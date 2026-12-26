@@ -41,6 +41,7 @@ object SavedPlacesManager {
     // Z-Navigation (Amazfit Active 2 Round) riding settings
     private const val KEY_GMAPS_SYNC = "gmaps_sync_enabled"
     private const val KEY_ALWAYS_ON_DARK = "always_on_dark_enabled"
+    private const val KEY_WAKE_ALL_TURNS = "wake_all_turns_enabled"
     private const val KEY_WAKE_DIST_PRIMARY = "wake_distance_primary_m"
     private const val KEY_WAKE_DIST_FINAL = "wake_distance_final_m"
     private const val KEY_WAKE_DURATION_SEC = "wake_duration_sec"
@@ -122,6 +123,13 @@ object SavedPlacesManager {
 
     fun setAlwaysOnDarkEnabled(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_ALWAYS_ON_DARK, enabled).apply()
+    }
+
+    /** Optional: wake screen for all turns (default false = wake only on narrow alleys; 200/100/50m & reroute vibrate only) */
+    fun isWakeAllTurnsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_WAKE_ALL_TURNS, false)
+
+    fun setWakeAllTurnsEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_WAKE_ALL_TURNS, enabled).apply()
     }
 
     /** First auto-wake distance threshold before turn (meters). Default 200m. */

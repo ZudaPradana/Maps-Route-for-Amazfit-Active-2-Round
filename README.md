@@ -9,12 +9,12 @@ Pure full-screen, Android Auto–style dark mini-map for **Amazfit Active 2 Roun
 ## Features
 
 - **100% Pure Full-Screen Watch Map (Android Auto Dark Style)** — no header, no footer, no status text, no speed, no ETA. Just an AMOLED dark map (`#0A0F18` base, muted thin roads, bold `#009EFF` route line with `#003A70` casing), a blue oval puck with white directional arrow positioned at the lower third (`cy = 67%`), and a small centered `HH:mm` clock near the bottom curve.
-- **Responsive Floating Zoom Controls** — `+` / `-` buttons on the watch (`14x–20x`, default **`18x`**) with smart overzooming so close-up street/alley levels (`19x–20x`) stay crisp and never turn blank, haptic tap confirmation, a pill zoom toast (`1.5 s`), and instant re-render queuing.
+- **Responsive Floating Zoom Controls** — `+` / `-` buttons on the watch (`16x–20x`, default **`18x`**) with smart overzooming so close-up street/alley levels (`19x–20x`) stay crisp and never turn blank, haptic tap confirmation, a pill zoom toast (`1.5 s`), and instant re-render queuing.
 - **Google Maps Sync + Pure TWS Audio** — keep using **Google Maps + TWS** for voice guidance. `GmapsNotificationListener` reads turn direction, distance, and street name from Google Maps notifications (Indonesian & English). Built-in TTS is automatically muted while Google Maps Sync is active to avoid double voice prompts.
 - **1-Tap Share from Google Maps → Z-Navigation** — share a destination location card from Google Maps straight to Z-Navigation (`ACTION_SEND` / `ACTION_VIEW`) to preview and load a precise OSM/Valhalla motorcycle (no-toll) curved route on your watch while keeping Google Maps audio on your TWS.
-- **Adaptive Render Cadence** — updates faster near turns (**`1.5 s / 10 m`** when `<= 200 m` from a maneuver) and relaxes on straight roads/idle (**`3 s / 20 m`**) to save battery and BLE bandwidth.
-- **Fast Auto-Reroute (`40 m`)** — automatically recalculates the OSM route if you deviate more than `40 m` (including when riding with a shared route alongside Google Maps Sync).
-- **Smart Auto-Wake (Default) & Optional Always-On Dark** — dims/sleeps on straight roads and automatically wakes + vibrates near turns (**2×** left, **3×** right, **4×** U-turn / arrival). Toggle **Always-On Dark Mode** from `⚙️ Pengaturan` if you prefer the screen to stay awake. Tap anywhere on the watch map to wake and refresh immediately.
+- **Adaptive Render Cadence** — updates sharply near turns (**`1.5 s / 10 m`** when `<= 500 m` from a maneuver) and relaxes on long straight roads/idle (**`6 s / 35 m`**) to cut battery & BLE load roughly in half.
+- **Fast Auto-Reroute (`40 m`)** — automatically recalculates the OSM route if you deviate more than `40 m` (including when riding with a shared route alongside Google Maps Sync) and notifies your wrist with a gentle **vibrate-only** alert.
+- **Alley-Only Auto-Wake (Default) & Vibrate-Only Checkpoints** — on straight roads and regular main-road turns the screen stays dark (use normal wrist-raise or tap to peek). The screen **auto-wakes only when entering a narrow alley / unnamed road** (Indonesian & English keywords such as `Gg.`, `Gang`, `Lorong`, `Komp.`, `Perum.`, `Blok`, `Alley`, `unnamed`, or bare turn prompts). Checkpoints at **`200 m`, `100 m`, `50 m`**, **arrival**, and **reroute (`> 40 m`)** use **vibrate-only** alerts to maximize battery life. Optional **Wake Semua Belokan** and **Always-On Dark Mode** toggles remain in `⚙️ Pengaturan`.
 - **50 MB Auto-LRU Offline Tile Cache** — automatically evicts the oldest tiles (checked every `30` writes) so 200+ km rides never bloat phone storage.
 - **Minimalist Companion UI** — clean Settings dialog with `ⓘ` info tips and a recenter GPS button that jumps straight to your current fix without resetting active location listeners.
 - **Trimmed for Active 2 Round** — removed Huawei Watch SDK/apps, legacy universal watch notifications (GTR 1 / GTS 2e), and 27 unused Amazfit watch targets/assets.
@@ -87,7 +87,7 @@ flowchart LR
 3. Tap **Share → Z-Navigation**. Wait for the route preview on the companion app, then tap **`Mulai`** to lock the OSM/Valhalla motorcycle route.
 4. Open **Z-Navigation** on your watch.
 5. Go back to **Google Maps** and tap **Start** so turn-by-turn voice plays through your **TWS**.
-6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`14x–20x`, `18x` default).
+6. Ride! Listen to Google Maps in your helmet and glance at the watch whenever you need to see the exact alley/road curve. Use `+` / `-` to adjust zoom (`16x–20x`, `18x` default).
 
 ### Quick Mode: Google Maps Notification Only
 If you skip the Share step and only start navigation in **Google Maps**, Z-Navigation still syncs your turn direction, street context, and live dark OSM road map around your GPS heading (with a bold directional maneuver path instead of the full trip polyline).
@@ -104,11 +104,11 @@ If you skip the Share step and only start navigation in **Google Maps**, Z-Navig
 | Setting | Default | Options |
 |---|---|---|
 | Google Maps Sync | On | On / Off *(mutes built-in TTS when On)* |
-| Watch Display Mode | Smart Auto-Wake | Auto-Wake / Always-On Dark |
-| Primary Wake Distance | `200 m` | 100 / 150 / 200 / 300 / 400 m |
-| Final Wake Distance | `50 m` | 30 / 50 / 80 / 100 m |
+| Watch Display Mode | Alley-Only Wake + Vibrate | Default / `Wake Semua Belokan` / `Always-On Dark` |
+| Turn Checkpoints | `200 / 100 / 50 m` (vibrate only) | Screen wakes once on narrow alleys |
+| Adaptive Render Cadence | `1.5 s` (`<=500 m`) / `6 s` (straight) | `10 m` near turn / `35 m` straight |
 | Wake Duration | `12 s` | 8 / 12 / 15 / 20 / 30 s |
-| Default Watch Zoom | `18x` | `14x–20x` via `+` / `-` *(smart overzoom at 19x–20x)* |
+| Default Watch Zoom | `18x` | `16x–20x` via `+` / `-` *(smart overzoom at 19x–20x)* |
 | Auto-Reroute Threshold | `40 m` | Fixed *(10 s cooldown)* |
 | Offline Tile Cache Cap | `50 MB` | Auto-LRU *(pruned every 30 writes)* |
 | Backup Auto-Wake Notification | Off | On / Off |

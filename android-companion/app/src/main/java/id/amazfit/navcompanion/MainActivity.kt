@@ -142,6 +142,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     @Volatile private var activeDestLabel: String = ""
     @Volatile private var currentStepIndex: Int = 0
     @Volatile private var lastRerouteMs: Long = 0L
+    @Volatile private var rerouteAlertSeq: Int = 0
+    @Volatile private var lastWokeAlleyBaseKey: String = ""
+    @Volatile private var lastWakeVibrateKey: String = ""
+    @Volatile private var lastWakeScreenResult: Boolean = false
 
     @Volatile private var lastMapRenderMs: Long = 0L
     @Volatile private var lastMapPos: GeoPoint? = null
@@ -911,11 +915,22 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 label = "Always-On Dark Mode",
                 checked = SavedPlacesManager.isAlwaysOnDarkEnabled(this),
                 infoTitle = "Always-On Dark Mode",
-                infoMsg = "ON: layar AMOLED gelap tetap menyala terus selama navigasi.\nOFF (default): layar redup/mati di jalan lurus dan bangun otomatis saat mendekati belokan (lebih hemat baterai)."
+                infoMsg = "ON: layar AMOLED gelap tetap menyala terus selama navigasi.\nOFF (default): super hemat — layar hanya menyala otomatis saat masuk gang sempit; 200/100/50 m & reroute cukup getar."
             ) { checked ->
                 SavedPlacesManager.setAlwaysOnDarkEnabled(this, checked)
                 if (checked) darkMapMode = true
                 pushPayload(active = isNavigating, forceMapRender = checked)
+            }
+        )
+        container.addView(
+            makeInfoRow(
+                label = "Wake Semua Belokan",
+                checked = SavedPlacesManager.isWakeAllTurnsEnabled(this),
+                infoTitle = "Wake Semua Belokan",
+                infoMsg = "OFF (default): layar jam hanya bangun otomatis saat masuk gang kecil / jalan tanpa nama (ID & EN). Titik 200, 100, 50 m & salah jalur (reroute) cukup getar.\nON: layar juga ikut bangun di semua belokan jalan raya."
+            ) { checked ->
+                SavedPlacesManager.setWakeAllTurnsEnabled(this, checked)
+                pushPayload(active = isNavigating, forceMapRender = false)
             }
         )
         container.addView(
@@ -1395,20 +1410,78 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
+    private data class WakeSignal(
+        val wakeScreen: Boolean,
+        val vibrateNow: Boolean,
+        val key: String,
+        val isAlley: Boolean
+    )
+
+    private fun isNarrowAlleyTurn(maneuver: String, streetOrInst: String): Boolean {
+        val isRealTurn = maneuver == "turn-left" || maneuver == "turn-right" ||
+            maneuver == "sharp-left" || maneuver == "sharp-right" || maneuver == "uturn"
+        if (!isRealTurn) return false
+
+        val clean = streetOrInst.trim().lowercase(Locale.ROOT)
+        if (clean.isEmpty()) return true
+
+        // Supports both Indonesian & English Google Maps notifications
+        val alleyRegex = Regex(
+            """\b(?:gg\.|gg\b|gang\b|lrg\.|lrg\b|lorong\b|alley\b|lane\b|ln\.|ln\b|path\b|narrow\b|komp\.|komp\b|komplek\b|perum\.|perum\b|blk\.|blk\b|blok\b|rt\b|rw\b|cluster\b|residence\b|unnamed\b|tanpa nama\b)"""
+        )
+        if (alleyRegex.containsMatchIn(clean)) return true
+
+        // Bare turn instruction with no street name (e.g. "Turn right" or "Belok kanan")
+        val bareTurnRegex = Regex(
+            """^(turn|sharp|keep|bear|head|continue|belok|agak|tetap|lurus|terus)\b.{0,24}$"""
+        )
+        if (!clean.contains(" onto ") && !clean.contains(" into ") && !clean.contains(" ke ") &&
+            !clean.contains(" menuju ") && !clean.contains(" toward ") && bareTurnRegex.matches(clean)
+        ) {
+            return true
+        }
+        return false
+    }
+
     private fun computeWakeSignal(
         maneuver: String,
         streetOrInst: String,
         distanceMeters: Double
-    ): Pair<Boolean, String> {
-        val primaryM = SavedPlacesManager.getWakeDistancePrimaryM(this).toDouble()
-        val finalM = SavedPlacesManager.getWakeDistanceFinalM(this).toDouble()
+    ): WakeSignal {
+        val isRealTurn = maneuver != "straight" && maneuver != "slight-left" &&
+            maneuver != "slight-right" && maneuver != "idle"
+        if (!isRealTurn) return WakeSignal(false, false, "", false)
+
         val baseKey = "${maneuver}_${streetOrInst.take(24)}"
-        return when {
-            maneuver == "arrive" && distanceMeters <= 35.0 -> true to "${baseKey}_arr"
-            distanceMeters in 1.0..finalM -> true to "${baseKey}_f"
-            distanceMeters in (finalM + 1.0)..primaryM -> true to "${baseKey}_p"
-            else -> false to ""
+        val isAlley = isNarrowAlleyTurn(maneuver, streetOrInst)
+        val wakeAllTurns = SavedPlacesManager.isWakeAllTurnsEnabled(this)
+
+        val bucketKey = when {
+            maneuver == "arrive" && distanceMeters <= 35.0 -> "${baseKey}_arr"
+            distanceMeters in 1.0..50.0 -> "${baseKey}_50"
+            distanceMeters in 51.0..100.0 -> "${baseKey}_100"
+            distanceMeters in 101.0..200.0 -> "${baseKey}_200"
+            else -> return WakeSignal(false, false, "", isAlley)
         }
+
+        // Reuse decision while staying inside the same checkpoint bucket so polls stay consistent
+        if (bucketKey == lastWakeVibrateKey) {
+            return WakeSignal(lastWakeScreenResult, true, bucketKey, isAlley)
+        }
+
+        // Screen wakes automatically ONLY when entering a narrow alley (once per alley turn), unless Wake Semua Belokan is ON
+        val wakeScreen = when {
+            wakeAllTurns -> bucketKey.endsWith("_200") || bucketKey.endsWith("_50") || bucketKey.endsWith("_arr")
+            isAlley && baseKey != lastWokeAlleyBaseKey -> true
+            else -> false
+        }
+
+        lastWakeVibrateKey = bucketKey
+        lastWakeScreenResult = wakeScreen
+        if (isAlley && wakeScreen) {
+            lastWokeAlleyBaseKey = baseKey
+        }
+        return WakeSignal(wakeScreen = wakeScreen, vibrateNow = true, key = bucketKey, isAlley = isAlley)
     }
 
     private fun pushPayload(active: Boolean, forceMapRender: Boolean = false, skipMapRender: Boolean = false) {
@@ -1422,13 +1495,13 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         if (SavedPlacesManager.isGmapsSyncEnabled(this) && gmaps.isFresh()) {
             val idleLimit = SavedPlacesManager.getSpeedLimitSetting(this).coerceAtLeast(0)
             val overspeed = idleLimit > 0 && currentSpeedKmh > idleLimit + 2
-            val (wakeNow, wakeKey) = computeWakeSignal(
+            val wakeSig = computeWakeSignal(
                 gmaps.maneuver,
                 gmaps.streetName.ifBlank { gmaps.instruction },
                 gmaps.distanceToTurn.toDouble()
             )
-            if (wakeNow && wakeKey.isNotEmpty() && wakeKey != lastWakeKey) {
-                lastWakeKey = wakeKey
+            if (wakeSig.wakeScreen && wakeSig.key.isNotEmpty() && wakeSig.key != lastWakeKey) {
+                lastWakeKey = wakeSig.key
                 val glyph = maneuverGlyph(gmaps.maneuver)
                 sendWakeBackupNotification(
                     "$glyph ${formatDistance(gmaps.distanceToTurn.toDouble())}",
@@ -1465,8 +1538,11 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
                 put("zoom", watchZoom)
                 put("heading", currentHeading)
                 put("mapSeq", NavLocalServer.getMapSeq())
-                put("wakeNow", wakeNow)
-                put("wakeKey", wakeKey)
+                put("wakeNow", wakeSig.wakeScreen)
+                put("vibrateNow", wakeSig.vibrateNow)
+                put("isAlley", wakeSig.isAlley)
+                put("wakeKey", wakeSig.key)
+                put("rerouteSeq", rerouteAlertSeq)
                 put("wakeDurationMs", wakeDurationMs)
                 put("wakePrimaryM", wakePrimaryM)
                 put("wakeFinalM", wakeFinalM)
@@ -1579,9 +1655,9 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
         val maneuver = nextStep.maneuver
         val arrivalStr = formatArrivalClock(remainingTime)
         val nextStreetLabel = nextStep.streetName.ifBlank { nextStep.instruction }
-        val (wakeNow, wakeKey) = computeWakeSignal(maneuver, nextStreetLabel, distToTurn)
-        if (wakeNow && wakeKey.isNotEmpty() && wakeKey != lastWakeKey) {
-            lastWakeKey = wakeKey
+        val wakeSig = computeWakeSignal(maneuver, nextStreetLabel, distToTurn)
+        if (wakeSig.wakeScreen && wakeSig.key.isNotEmpty() && wakeSig.key != lastWakeKey) {
+            lastWakeKey = wakeSig.key
             val glyph = maneuverGlyph(maneuver)
             sendWakeBackupNotification(
                 "$glyph ${formatDistance(distToTurn)}",
@@ -1612,8 +1688,11 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             put("zoom", watchZoom)
             put("heading", effectiveHeading)
             put("mapSeq", NavLocalServer.getMapSeq())
-            put("wakeNow", wakeNow)
-            put("wakeKey", wakeKey)
+            put("wakeNow", wakeSig.wakeScreen)
+            put("vibrateNow", wakeSig.vibrateNow)
+            put("isAlley", wakeSig.isAlley)
+            put("wakeKey", wakeSig.key)
+            put("rerouteSeq", rerouteAlertSeq)
             put("wakeDurationMs", wakeDurationMs)
             put("wakePrimaryM", wakePrimaryM)
             put("wakeFinalM", wakeFinalM)
@@ -1653,6 +1732,7 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     private fun rerouteActive(dest: GeoPoint) {
+        rerouteAlertSeq++
         val mode = activeRoute?.mode ?: selectedMode
         val noTolls = avoidTolls || mode == VehicleMode.MOTORCYCLE
         speak("Menghitung ulang rute")
@@ -1764,10 +1844,10 @@ class MainActivity : AppCompatActivity(), LocationListener, TextToSpeech.OnInitL
             return
         }
         val now = System.currentTimeMillis()
-        // Adaptive cadence: sharp 1.5s/10m near turns (<=200m), battery-saving 3s/20m on straight roads
-        val nearTurn = distanceToTurn in 1..200
-        val minDistM = if (nearTurn) 10.0 else 20.0
-        val minIntervalMs = if (nearTurn) 1500L else 3000L
+        // Adaptive cadence: sharp 1.5s/10m within 500m of a turn, battery-saving 6s/35m on long straights
+        val nearTurn = distanceToTurn in 1..500
+        val minDistM = if (nearTurn) 10.0 else 35.0
+        val minIntervalMs = if (nearTurn) 1500L else 6000L
 
         val prevPos = lastMapPos
         val moved = prevPos == null || userPos.distanceToAsDouble(prevPos) >= minDistM
